@@ -3,7 +3,7 @@
 import {useEffect,useMemo,useRef,useState} from 'react';
 import {Bookmark,ChevronLeft,Ellipsis,ImagePlus,Plus,SlidersHorizontal,SquarePen,X} from 'lucide-react';
 import {S,box,putImage,setBox,uid,type Letter,type Persona} from './db';
-import {mailLens,mailPaces,mailPros,planProMail,sendLetter} from './engine';
+import {mailLens,mailPaces,mailPros,planProMail,proMailWhen,sendLetter} from './engine';
 import {MAIL_PROMPT,dsAuto,type Msg as AiMsg} from './ai';
 import {AiBlock} from './aiui';
 import {Pic,nav} from './App';
@@ -90,6 +90,7 @@ function Pace({p,close}:{p:Persona;close:()=>void}){
     <div className="seg sm ml-seg" role="radiogroup" aria-label={title}>{items.map((x,i)=><button key={x.name} role="radio" aria-checked={cur===i} aria-pressed={cur===i} className="chip" onClick={()=>set(i)}>{x.name}</button>)}</div>
   </>;
   const [call,setCall]=useState(b.mailCall??''),[sign,setSign]=useState(b.mailSign??'');
+  const when=proMailWhen(p);
   const pics=b.mailPics??[],pick=useRef<HTMLInputElement>(null),[busy,setBusy]=useState(false),[gone,setGone]=useState('');
   const addPics=async(fs:File[])=>{if(!fs.length)return;setBusy(true);let n=0,bad=0;
     for(const f of fs.slice(0,40)){try{const id=await putImage(f,1400);setBox(p.id,{mailPics:[...(box(p.id).mailPics??[]),id].slice(-80)});n++;}catch{bad++;}}
@@ -100,7 +101,8 @@ function Pace({p,close}:{p:Persona;close:()=>void}){
     <label className="ml-field"><span>他的落款</span><input value={sign} onChange={e=>setSign(e.target.value.slice(0,12))} onBlur={()=>{if(sign.trim()!==(b.mailSign??''))setBox(p.id,{mailSign:sign.trim()});}} placeholder={p.name} aria-label="他的落款"/></label>
     <Row title="他多久回信" items={mailPaces} cur={b.mailPace??0} set={i=>setBox(p.id,{mailPace:i})}/>
     <Row title="回信写多长" items={mailLens} cur={b.mailLen??1} set={i=>setBox(p.id,{mailLen:i})}/>
-    <Row title="他会主动写信吗" items={mailPros} cur={b.mailPro??0} set={i=>{setBox(p.id,{mailPro:i});planProMail(p);}}/>
+    <Row title="他会主动写信吗" items={mailPros} cur={b.mailPro??0} set={i=>{if(i===(b.mailPro??0))return;setBox(p.id,{mailPro:i,mailProAt:Date.now()});planProMail(p);}}/>
+    {when&&<p className="hint ml-when" role="status">{when==='none'?`${p.name}还没有字卡，写不出信。加了字卡以后会自己排上。`:`下一封已经排上了，${when}会到。从选好的那一刻算起，他睡觉的钟点不送。`}</p>}
     <h3>{p.name} 会夹在信里的照片</h3>
     <div className="ml-pics">
       {pics.map(x=><button key={x} className={gone===x?'sure':''} onClick={()=>{if(gone!==x){setGone(x);return;}setGone('');setBox(p.id,{mailPics:(box(p.id).mailPics??[]).filter(y=>y!==x)});}} aria-label={gone===x?'再点一次，拿掉这张':'他的一张照片，点两次拿掉'}><Pic id={x} alt=""/>{gone===x&&<span>再点一次拿掉</span>}</button>)}

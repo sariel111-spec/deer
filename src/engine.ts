@@ -89,9 +89,15 @@ export function sendLetter(p:Persona,text:string,re?:string,img?:string):Letter{
   setBox(p.id,{letters:[...b.letters,l]});
   return l;
 }
-const nextPro=(p:Persona,from:number,pro:number|undefined,len:number|undefined)=>{const [a,z]=pickOf(mailPros,pro,0).r,text=a?letterText(p,len):'';if(!text)return undefined;const img=letterPic(p);return {at:awakeAt(p,from+rand(a,z)*60000),text,...(img?{img}:{})};};
+const nextPro=(p:Persona,from:number,pro:number|undefined,len:number|undefined)=>{const [a,z]=pickOf(mailPros,pro,0).r,text=a?letterText(p,len):'';if(!text)return undefined;const img=letterPic(p);return {at:awakeAt(p,from+rand(a,z)*60000),text,made:Date.now(),...(img?{img}:{})};};
 /** 改了「他会不会主动写信」之后：重新排下一封 */
 export function planProMail(p:Persona){const b=box(p.id);setBox(p.id,{mailNext:nextPro(p,Date.now(),b.mailPro,b.mailLen)});}
+/** 下一封主动来信大概什么时候到（只给个大概，不说准日子）；'none'＝开着但排不出来（他还没有字卡）；''＝没开 */
+export function proMailWhen(p:Persona,now=Date.now()):''|'none'|'一两天内'|'这几天'|'一周内'{
+  const b=box(p.id);if(!pickOf(mailPros,b.mailPro,0).r[0])return '';
+  if(!b.mailNext)return 'none';
+  const d=(b.mailNext.at-now)/86400000;return d<=1.5?'一两天内':d<=4?'这几天':'一周内';
+}
 // 到点的信送到：你寄出的信各回一封；他主动写的按间隔来
 function mail(p:Persona,now:number){
   const b=box(p.id),gone=new Set(b.mailGone??[]),have=new Set(b.letters.map(l=>l.id));

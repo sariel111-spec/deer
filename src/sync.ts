@@ -1,4 +1,5 @@
 import {useSyncExternalStore} from 'react';
+import {mergeNext} from './mailcalc';
 import {adopt,delKey,dropImageCache,dump,getKey,onChange,readKey,setKey,storageDown,type Reading,type Talk,type Turn,type Letter,type QSheet,type Box,type Deck,type Dump,type Grave,type Msg,type Pack,type Persona,type State} from './db';
 
 /* 同步：把数据放进你自己的一个私有 GitHub 仓库。
@@ -176,9 +177,12 @@ function merge(l:Dump,r:{state?:Shared;m:Record<string,Chat>;x:Record<string,Box
       const cm=new Map<string,Box['checks'][number]>();
       for(const x of [...(o.checks??[]),...(b.checks??[])])cm.set(x.at+'|'+x.text,x);
       const checks=[...cm.values()].sort((x,y)=>x.at-y.at).slice(-400);
-      // 自动写的几样不抢「谁晚」（见 db.ts 的 setBox quiet），所以各自有规则：看过今天这一句取晚的那天；下一封主动来信取排得晚的；响铃 / 通话只认本机
+      // 自动写的几样不抢「谁晚」（见 db.ts 的 setBox quiet），所以各自有规则：看过今天这一句取晚的那天；下一封主动来信取排得早的；响铃 / 通话只认本机
       const seen=[b.lineSeen,o.lineSeen].filter(Boolean).sort().at(-1);
-      const mn=b.mailNext&&o.mailNext?(o.mailNext.at>b.mailNext.at?o.mailNext:b.mailNext):(b.at??0)===(o.at??0)?b.mailNext??o.mailNext:b.mailNext;
+      // 下一封主动来信：两边排的里面取早的那封；一边没有就用另一边的（新设备接着原来的排，不自己另起一封把日子往后推）。
+      // 已经送到的（信箱里有、或者删掉了）和改「会不会主动写信」之前排的不算
+      const mdone=new Set([...letters.map(l=>l.id),...mgone]),proAt=Math.max(b.mailProAt??0,o.mailProAt??0);
+      const mn=mergeNext(b.mailNext,o.mailNext,mdone,proAt);
       // 其余的设置（信的节奏、他的照片库、他的报备组、纪念日…）：每一项各听各的后改。没记时刻的改动（旧版本改的）算在整格头上
       const MERGED=new Set(['at','fu','letters','lines','checks','tarot','tarotGone','tarotMine','talks','talksGone','lenoMine','mailGone','sheets','sheetsGone','lineSeen','mailNext','ring','call']);
       const looseB=(x:Box)=>(x.at??0)>Math.max(0,...Object.values(x.fu??{}))?(x.at??0):0,lB=looseB(b),lO=looseB(o);

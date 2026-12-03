@@ -62,7 +62,7 @@ export type Box={letters:Letter[];mailDue:number;diary:Diary[];days:Day[];/** �
   cycle:{starts:string[];len:number;gap:number;ends?:Record<string,string>;decks?:string[];soon?:string[];remind?:boolean};posts:Post[];at?:number;fu?:Record<string,number>;   // fu：每一项设置是什么时候改的（同步时各项各听各的后改）
   
   call?:{at:number};ring?:{at:number};
-  mailGone?:string[];mailPace?:number;mailLen?:number;mailPro?:number;mailNext?:{at:number;text:string;img?:string};mailPics?:string[];mailCall?:string;mailSign?:string;   // mailCall：他在信里怎么称呼你；mailSign：他的落款
+  mailGone?:string[];mailPace?:number;mailLen?:number;mailPro?:number;mailProAt?:number;mailNext?:{at:number;text:string;img?:string;made?:number};mailPics?:string[];mailCall?:string;mailSign?:string;   // mailCall：他在信里怎么称呼你；mailSign：他的落款
     // 信箱：删掉的信（同步时别的设备也跟着删）、回信多快、多长、他会不会主动写信、下一封主动的信
   tarot?:Reading[];tarotRev?:boolean;tarotGone?:string[];tarotMine?:Record<string,string>;tarotAbout?:string;tarotSign?:number[];talks?:Talk[];talksGone?:string[];lenoMine?:Record<string,string>;lenoWho?:{he?:number;me?:number}};   // talks：占牌里的对话；lenoMine：雷诺曼的「我们的牌意」；lenoWho：雷诺曼里谁代表他、谁代表你   // tarotGone：删掉的那几次（同步时别的设备也跟着删）；tarotMine：你们自己磨合出来的牌意（第几张牌 → 你写的话）   // tarot：塔罗的记录；tarotRev=false 表示只抽正位   // call：视频通话从什么时候开始（一直到你挂断）；ring：他正打过来
 export const blankBox=():Box=>({letters:[],mailDue:0,diary:[],days:[],lines:[],answers:{},checks:[],listen:0,focus:{n:0,min:0},cycle:{starts:[],len:5,gap:28},posts:[]});
