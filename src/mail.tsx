@@ -124,7 +124,7 @@ function HisPics({p}:{p:Persona}){
     </div>}
     {naming!==null&&<form className="newdeck ml-newalbum" onSubmit={e=>{e.preventDefault();make();}}><input value={naming} onChange={e=>setNaming(e.target.value)} placeholder="分组的名字，比如 自拍" maxLength={12} aria-label="新分组的名字" autoFocus/><button className="btn sm" disabled={!naming.trim()}>{sel.length?`新建并放进 ${sel.length} 张`:'新建'}</button></form>}
     <div className="ml-pics">
-      {shown.map(x=>{const on=sel.includes(x);return <button key={x} className={on?'on':''} aria-pressed={on} onClick={()=>tap(x)} aria-label={on?'选中了，点一下取消':'他的一张照片，点一下选中'}><Pic id={x} alt=""/>{on&&<i aria-hidden="true"><Check size={14} strokeWidth={2.6}/></i>}</button>;})}
+      {shown.map(x=>{const on=sel.includes(x);return <button key={x} className={on?'on':''} aria-pressed={on} onClick={()=>tap(x)} aria-label={on?'选中了，点一下取消':'他的一张照片，点一下选中'}><Pic id={x} alt="" small/>{on&&<i aria-hidden="true"><Check size={14} strokeWidth={2.6}/></i>}</button>;})}
       <button className="add" onClick={()=>pick.current?.click()} disabled={busy} aria-label={a?`加照片到「${a.name}」`:'加照片'}><Plus size={22} strokeWidth={1.6}/></button>
     </div>
     <input ref={pick} type="file" accept="image/*" multiple hidden onChange={e=>{const fs=[...(e.target.files??[])];e.target.value='';void addPics(fs);}}/>

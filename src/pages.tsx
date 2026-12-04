@@ -264,7 +264,7 @@ export function Home({p}:{p:Persona}){
       <button role="tab" aria-selected={tab==='pics'} onClick={()=>setTab('pics')} aria-label="照片"><Grid3x3 size={22} strokeWidth={tab==='pics'?2:1.5}/></button>
       <button role="tab" aria-selected={tab==='fav'} onClick={()=>setTab('fav')} aria-label="收藏"><Bookmark size={22} strokeWidth={tab==='fav'?2:1.5}/></button>
     </div>
-    {tab==='pics'?(pics.length?<><div className="grid hgrid">{pics.slice(0,shown).map((x,i)=><button key={x.id+i} onClick={()=>setView(i)} aria-label={`看大图，${dayLabel(x.at)}`}><Pic id={x.id} alt="" now={i<9}/></button>)}</div>
+    {tab==='pics'?(pics.length?<><div className="grid hgrid">{pics.slice(0,shown).map((x,i)=><button key={x.id+i} onClick={()=>setView(i)} aria-label={`看大图，${dayLabel(x.at)}`}><Pic id={x.id} alt="" now={i<9} small/></button>)}</div>
         {pics.length>shown&&<div ref={more} className="hmore" aria-hidden="true"/>}</>
       :<p className="empty">你们发过的照片会排在这里。</p>)
     :(favs.length?<ul className="hfav">{favs.map(f=>{

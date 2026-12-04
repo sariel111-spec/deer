@@ -1,7 +1,7 @@
 import {useEffect,useLayoutEffect,useRef,useState} from 'react';
 import {flushSync} from 'react-dom';
 import {House,Layers,MessageCircle,Settings2,SquarePen} from 'lucide-react';
-import {S,addPersona,getImage,peekImage,importAll,list,storageDown,unread,useVer,who} from './db';
+import {S,addPersona,getImage,getThumb,peekImage,peekThumb,importAll,list,storageDown,unread,useVer,who} from './db';
 import {isTyping} from './engine';
 import {isIOS} from './alive';
 import {Cards,Settings,Home,Sheet,SyncPanel,say,Toast} from './pages';
@@ -71,10 +71,13 @@ function turn(){
 }
 export const backTo=(fallback:string)=>(e:React.MouseEvent)=>{if(nav.from&&nav.from!==location.hash){e.preventDefault();history.back();}else if(!fallback)e.preventDefault();};
 // 读过一次的图当场就画（peekImage）；第一次用到的才去库里取。now：头像这样的小图，和页面同一帧画出来
-export function Pic({id,className,alt='',now}:{id?:string;className?:string;alt?:string;now?:boolean}){
+// small：排成格子的小图位，用缩好的小图（省内存），点开看的大图另算
+export function Pic({id,className,alt='',now,small}:{id?:string;className?:string;alt?:string;now?:boolean;small?:boolean}){
   const [got,setGot]=useState<{id?:string;src:string}>({src:''});
-  const have=id?peekImage(id):'',src=have||(got.id===id?got.src:'');
-  useEffect(()=>{let on=true;if(id&&!peekImage(id))void getImage(id).then(v=>{if(on)setGot({id,src:v});});return()=>{on=false;};},[id]);
+  const peek=small?peekThumb:peekImage,get=small?getThumb:getImage;
+  const have=id?peek(id):'',src=have||(got.id===id?got.src:'');
+  // 手边没有（第一次用到，或者久没用被放掉了）就去取
+  useEffect(()=>{let on=true;if(id&&!peek(id))void get(id).then(v=>{if(on)setGot({id,src:v});});return()=>{on=false;};},[id,small,!!src]);
   return src?<img className={className} src={src} alt={alt} draggable={false} referrerPolicy="no-referrer" decoding={now?'sync':undefined}/>:null;
 }
 export function Avatar({id,name,size=40}:{id?:string;name:string;size?:number}){

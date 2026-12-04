@@ -441,7 +441,7 @@ export async function adopt(d:Dump):Promise<boolean>{
   await Promise.all(jobs);
   return jobs.length>0;
 }
-export const dropImageCache=(id:string)=>{pics.delete(id);};
+export const dropImageCache=(id:string)=>{forget(id);thumbs.delete(id);void delKey('t:'+id);};
 
 export function pushMsg(m:Omit<Msg,'id'>&{id?:string}):Msg{
   const full={...m,id:m.id??uid()} as Msg;
@@ -465,12 +465,49 @@ export async function putImage(file:Blob,max=1280,q=.86):Promise<string>{
   const id=uid();if(!await setKey('a:'+id,c.toDataURL('image/jpeg',q)))throw new Error('图片没存进去');return id;
 }
 /** 这张图是不是已经在手边了（读过一次的都在）：在的话当场给出来，页面一出现图就在，不会先空一下再冒出来 */
-export const peekImage=(id:string):string=>/^https?:\/\//.test(id)?id:pics.get(id)??'';
+export const peekImage=(id:string):string=>/^https?:\/\//.test(id)?id:recall(id);
 export async function getImage(id:string):Promise<string>{
   if(/^https?:\/\//.test(id))return id;
-  if(pics.has(id))return pics.get(id)!;
-  const v=(await getKey<string>('a:'+id))??'';if(v)pics.set(id,v);return v;
+  const had=recall(id);if(had)return had;
+  const v=(await getKey<string>('a:'+id))??'';if(v)remember(id,v);return v;
 }
+/* 读过的图留在手边，再用到时当场就有。但不能无限留：照片越看越多，全留着这一页占的内存就只涨不落。
+   所以只留最近用过的（总共三千万字以内、至少留 24 张），久没用的放手——要用时再从库里取一次，只是慢一眨眼。
+   正显示着的图每画一次都算「刚用过」，不会被放掉 */
+const PIC_CAP=30e6;let picSize=0;
+function forget(id:string){const v=pics.get(id);if(v!==undefined){picSize-=v.length;pics.delete(id);}}
+function recall(id:string):string{const v=pics.get(id);if(v===undefined)return '';pics.delete(id);pics.set(id,v);return v;}
+function remember(id:string,v:string){
+  forget(id);pics.set(id,v);picSize+=v.length;
+  for(const k of pics.keys()){if(picSize<=PIC_CAP||pics.size<=24)break;if(k!==id)forget(k);}
+}
+/* 小图：照片排成一格一格的时候（主页的照片墙、信里他的照片），不需要原图那么大。
+   第一次用到时从原图缩一张存在本机（t:编号，只在这台设备上，不同步、不进备份——丢了随时能再缩）。
+   格子里几十张原图一起摆，手机要给每张留好几兆的地方；换成小图就只要几十分之一 */
+const thumbs=new Map<string,string>(),THUMB=420;
+export const peekThumb=(id:string):string=>/^https?:\/\//.test(id)?id:thumbs.get(id)??'';
+export async function getThumb(id:string):Promise<string>{
+  if(/^https?:\/\//.test(id))return id;
+  const had=thumbs.get(id);if(had)return had;
+  const keep=(v:string)=>{if(thumbs.size>600)thumbs.delete(thumbs.keys().next().value as string);thumbs.set(id,v);return v;};
+  const saved=await getKey<string>('t:'+id).catch(()=>undefined);if(saved)return keep(saved);
+  await turn();   // 一次只缩两三张：几十张原图同时摊开，手机一下子吃不消
+  try{
+    const again=thumbs.get(id);if(again)return again;
+    const full=await getImage(id);if(!full)return '';
+    try{
+    const img=new Image();img.src=full;await img.decode();
+    const k=THUMB/Math.max(img.naturalWidth,img.naturalHeight);if(!(k<.8))return keep(full);   // 原图本来就不大：直接用
+    const c=document.createElement('canvas');c.width=Math.round(img.naturalWidth*k);c.height=Math.round(img.naturalHeight*k);
+    c.getContext('2d')!.drawImage(img,0,0,c.width,c.height);
+    const t=c.toDataURL('image/jpeg',.82);if(!t||t.length<100)return full;
+    void setKey('t:'+id,t);return keep(t);
+    }catch{return full;}   // 缩不了就用原图，不影响看
+  }finally{done();}
+}
+let busyN=0;const waitQ:(()=>void)[]=[];
+const turn=()=>busyN<3?(busyN++,Promise.resolve()):new Promise<void>(ok=>waitQ.push(()=>{busyN++;ok();}));
+const done=()=>{busyN--;waitQ.shift()?.();};
 
 /* ───────── 备份 ───────── */
 
@@ -483,6 +520,6 @@ export async function importAll(text:string){
   const j=JSON.parse(text) as Record<string,unknown>;
   if(j.app!==APP||!j.state)throw new Error('这不是这个网站的备份文件');
   for(const [k,v] of Object.entries(j))if(/^[maxd]:/.test(k))await setKey(k,v);
-  await setKey('state',j.state);pics.clear();ls.del(DEV);devText='';for(const k of ['state',...Object.keys(j)])ls.del(RESCUE+k);pend.clear();await reload();mirror();touch();
+  await setKey('state',j.state);pics.clear();picSize=0;thumbs.clear();ls.del(DEV);devText='';for(const k of ['state',...Object.keys(j)])ls.del(RESCUE+k);pend.clear();await reload();mirror();touch();
 }
-export async function wipe(){for(const k of await allKeys())await delKey(String(k));try{for(const k of Object.keys(localStorage))if(k===DEV||k.startsWith(RESCUE))localStorage.removeItem(k);}catch{/* */}devText='';pend.clear();state=blank();msgs.clear();boxes.clear();graves.clear();pics.clear();emit();}
+export async function wipe(){for(const k of await allKeys())await delKey(String(k));try{for(const k of Object.keys(localStorage))if(k===DEV||k.startsWith(RESCUE))localStorage.removeItem(k);}catch{/* */}devText='';pend.clear();state=blank();msgs.clear();boxes.clear();graves.clear();pics.clear();picSize=0;thumbs.clear();emit();}
