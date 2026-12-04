@@ -75,7 +75,8 @@ const letterText=(p:Persona,len:number|undefined)=>{
 };
 /** 他这封信夹不夹照片：照片库里有才夹，大约三封里一封；最近夹过的、已经排好要夹的先不挑 */
 function letterPic(p:Persona):string|undefined{
-  const b=box(p.id),pics=b.mailPics??[];
+  // 收着的分组里的照片他不挑
+  const b=box(p.id),shut=new Set((b.mailAlbums??[]).filter(a=>a.off).flatMap(a=>a.ids)),pics=(b.mailPics??[]).filter(x=>!shut.has(x));
   if(!pics.length||Math.random()>=.36)return;
   const used=new Set([...b.letters.filter(l=>l.from==='ta'&&l.img).slice(-4).map(l=>l.img!),...b.letters.filter(l=>l.planImg&&!l.got).map(l=>l.planImg!),b.mailNext?.img??'']);
   const fresh=pics.filter(x=>!used.has(x)),pool=fresh.length?fresh:pics;

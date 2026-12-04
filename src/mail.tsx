@@ -1,15 +1,15 @@
 // 信箱：给他写信，过一阵收到他的回信（几句字卡连成一封）。慢一点的传讯。
 // 信封列表 → 拆开 → 信纸；写信有草稿、可以写了不寄；回信看得到原信；可以请 AI 读一读。
 import {useEffect,useMemo,useRef,useState} from 'react';
-import {Bookmark,ChevronLeft,Ellipsis,ImagePlus,Plus,SlidersHorizontal,SquarePen,X} from 'lucide-react';
-import {S,box,putImage,setBox,uid,type Letter,type Persona} from './db';
+import {Bookmark,Check,ChevronLeft,Ellipsis,ImagePlus,Plus,SlidersHorizontal,SquarePen,X} from 'lucide-react';
+import {S,box,putImage,setBox,uid,type Album,type Letter,type Persona} from './db';
 import {mailLens,mailPaces,mailPros,planProMail,proMailWhen,sendLetter} from './engine';
 import {MAIL_PROMPT,dsAuto,type Msg as AiMsg} from './ai';
 import {AiBlock} from './aiui';
 import {Pic,nav} from './App';
-import {Sheet,say} from './pages';
+import {Sheet,Switch,say} from './pages';
 import {Over} from './over';
-import {BackClose,afterSheets} from './ui';
+import {BackClose,afterSheets,useTwice} from './ui';
 import {isShell,shellSave} from './native';
 import {letterImage} from './mailimg';
 
@@ -83,6 +83,64 @@ export function MailBox({p}:{p:Persona}){
 }
 
 /* 回信的节奏 */
+/* 他会夹在信里的照片：可以分组（和表情包分组一个用法）。点一张是选中，选中的可以一起移到某一组、或者拿掉；
+   每一组有自己的名字和一个开关——关掉就是先收着，他不从这一组里挑 */
+function HisPics({p}:{p:Persona}){
+  const b=box(p.id),pics=b.mailPics??[],albums=b.mailAlbums??[];
+  const pick=useRef<HTMLInputElement>(null),[busy,setBusy]=useState(false),[armed,twice]=useTwice();
+  const [cur,setCur]=useState(''),[sel,setSel]=useState<string[]>([]),[naming,setNaming]=useState<string|null>(null);   // cur：'' 全部、'-' 未分组、或某一组的 id
+  const inAny=new Set(albums.flatMap(x=>x.ids)),loose=pics.filter(x=>!inAny.has(x)),a=albums.find(x=>x.id===cur);
+  const shown=a?a.ids.filter(x=>pics.includes(x)):cur==='-'?loose:pics;
+  useEffect(()=>{if(cur&&!a&&!(cur==='-'&&loose.length))setCur('');},[cur,!!a,loose.length]);
+  const now=()=>box(p.id).mailAlbums??[];
+  const addPics=async(fs:File[])=>{if(!fs.length)return;setBusy(true);let n=0,bad=0;
+    for(const f of fs.slice(0,40)){try{
+      const id=await putImage(f,1400),keep=[...(box(p.id).mailPics??[]),id].slice(-80);
+      // 加进正在看的这一组；照片库满了挤掉的最早那几张，也从各组里拿掉
+      setBox(p.id,{mailPics:keep,...(now().length?{mailAlbums:now().map(x=>({...x,ids:[...x.ids.filter(y=>keep.includes(y)),...(x.id===cur?[id]:[])]}))}:{})});n++;
+    }catch{bad++;}}
+    setBusy(false);say(n?`加了 ${n} 张${bad?`，${bad} 张读不了`:''}`:'这些图片读不了，换几张试试');};
+  const tap=(x:string)=>setSel(v=>v.includes(x)?v.filter(y=>y!==x):[...v,x]);
+  const view=(id:string)=>{setCur(id);setSel([]);setNaming(null);};
+  // 一张照片只在一个组里：移进这一组，就从别的组里出来；to 是 '-' 就是放回未分组
+  const move=(to:string)=>{setBox(p.id,{mailAlbums:now().map(x=>({...x,ids:x.id===to?[...new Set([...x.ids,...sel])]:x.ids.filter(y=>!sel.includes(y))}))});say(to==='-'?`放回未分组 ${sel.length} 张`:`移过去了 ${sel.length} 张`);setSel([]);};
+  const drop=()=>{setBox(p.id,{mailPics:(box(p.id).mailPics??[]).filter(y=>!sel.includes(y)),...(now().length?{mailAlbums:now().map(x=>({...x,ids:x.ids.filter(y=>!sel.includes(y))}))}:{})});say(`拿掉了 ${sel.length} 张`);setSel([]);};
+  const make=()=>{const n=(naming??'').trim().slice(0,12);if(!n)return;const id=uid();
+    setBox(p.id,{mailAlbums:[...now().map(x=>({...x,ids:x.ids.filter(y=>!sel.includes(y))})),{id,name:n,ids:sel}]});setNaming(null);setSel([]);setCur(id);};
+  const patch=(v:Partial<Album>)=>{if(a)setBox(p.id,{mailAlbums:now().map(x=>x.id===a.id?{...x,...v}:x)});};
+  const selIn=sel.some(x=>inAny.has(x));
+  return <>
+    <h3 className="ml-row"><span>{p.name} 会夹在信里的照片</span>{!albums.length&&pics.length>1&&naming===null&&<button className="linkish" onClick={()=>setNaming('')}>分组</button>}</h3>
+    {albums.length>0&&<div className="chips ml-albums" role="tablist" aria-label="看哪一组">
+      <button className="chip" role="tab" aria-selected={cur===''} aria-pressed={cur===''} onClick={()=>view('')}>全部</button>
+      {albums.map(x=><button key={x.id} className={`chip${x.off?' shut':''}`} role="tab" aria-selected={cur===x.id} aria-pressed={cur===x.id} onClick={()=>view(x.id)}>{x.name||'没起名'}{x.off&&<small>收着</small>}</button>)}
+      {loose.length>0&&<button className="chip" role="tab" aria-selected={cur==='-'} aria-pressed={cur==='-'} onClick={()=>view('-')}>未分组</button>}
+      <button className="chip plus" onClick={()=>setNaming(naming===null?'':null)} aria-label="新分组"><Plus size={16} strokeWidth={1.8}/></button>
+    </div>}
+    {naming!==null&&<form className="newdeck ml-newalbum" onSubmit={e=>{e.preventDefault();make();}}><input value={naming} onChange={e=>setNaming(e.target.value)} placeholder="分组的名字，比如 自拍" maxLength={12} aria-label="新分组的名字" autoFocus/><button className="btn sm" disabled={!naming.trim()}>{sel.length?`新建并放进 ${sel.length} 张`:'新建'}</button></form>}
+    <div className="ml-pics">
+      {shown.map(x=>{const on=sel.includes(x);return <button key={x} className={on?'on':''} aria-pressed={on} onClick={()=>tap(x)} aria-label={on?'选中了，点一下取消':'他的一张照片，点一下选中'}><Pic id={x} alt=""/>{on&&<i aria-hidden="true"><Check size={14} strokeWidth={2.6}/></i>}</button>;})}
+      <button className="add" onClick={()=>pick.current?.click()} disabled={busy} aria-label={a?`加照片到「${a.name}」`:'加照片'}><Plus size={22} strokeWidth={1.6}/></button>
+    </div>
+    <input ref={pick} type="file" accept="image/*" multiple hidden onChange={e=>{const fs=[...(e.target.files??[])];e.target.value='';void addPics(fs);}}/>
+    {sel.length>0?<div className="ml-act" role="group" aria-label={`选中了 ${sel.length} 张`}>
+      <span className="chips">
+        <small>选了 {sel.length} 张 · 移到</small>
+        {albums.filter(x=>x.id!==cur).map(x=><button key={x.id} className="chip" onClick={()=>move(x.id)}>{x.name||'没起名'}</button>)}
+        {selIn&&cur!=='-'&&<button className="chip" onClick={()=>move('-')}>未分组</button>}
+        <button className="chip" onClick={()=>setNaming('')}>新分组</button>
+      </span>
+      <span className="ml-act-end"><button className="linkish" onClick={()=>setSel([])}>不选了</button><button className="linkish danger" onClick={twice('drop',drop)}>{armed==='drop'?'再点一次，拿掉':'拿掉'}</button></span>
+    </div>
+    :a?<div className="ml-album">
+      <label className="ml-field"><span>这一组叫</span><input value={a.name} onChange={e=>patch({name:e.target.value.slice(0,12)})} placeholder="分组的名字" aria-label="分组的名字"/></label>
+      <Switch on={!a.off} set={v=>patch({off:!v})} label="他会夹这一组" note={a.off?'先收着，他不从这一组里挑':undefined}/>
+      <div className="rowbtn"><button className="chip danger" onClick={twice('del',()=>{setBox(p.id,{mailAlbums:now().filter(x=>x.id!==a.id)});say('这一组删掉了，照片还在');setCur('');})}>{armed==='del'?'再点一次，删掉这一组（照片留着）':'删掉这一组'}</button></div>
+    </div>
+    :<p className="hint">放几张进来，他偶尔会挑一张夹在信里。{pics.length>1?'点照片可以选中，选好了分个组或者拿掉。':''}</p>}
+  </>;
+}
+
 function Pace({p,close}:{p:Persona;close:()=>void}){
   const b=box(p.id);
   const Row=({title,items,cur,set}:{title:string;items:{name:string;note:string}[];cur:number;set:(i:number)=>void})=><>
@@ -91,10 +149,6 @@ function Pace({p,close}:{p:Persona;close:()=>void}){
   </>;
   const [call,setCall]=useState(b.mailCall??''),[sign,setSign]=useState(b.mailSign??'');
   const when=proMailWhen(p);
-  const pics=b.mailPics??[],pick=useRef<HTMLInputElement>(null),[busy,setBusy]=useState(false),[gone,setGone]=useState('');
-  const addPics=async(fs:File[])=>{if(!fs.length)return;setBusy(true);let n=0,bad=0;
-    for(const f of fs.slice(0,40)){try{const id=await putImage(f,1400);setBox(p.id,{mailPics:[...(box(p.id).mailPics??[]),id].slice(-80)});n++;}catch{bad++;}}
-    setBusy(false);say(n?`加了 ${n} 张${bad?`，${bad} 张读不了`:''}`:'这些图片读不了，换几张试试');};
   return <Sheet title="信的设置" close={close}>
     <h3>称呼和落款</h3>
     <label className="ml-field"><span>他在信里叫你</span><input value={call} onChange={e=>setCall(e.target.value.slice(0,12))} onBlur={()=>{if(call.trim()!==(b.mailCall??''))setBox(p.id,{mailCall:call.trim()});}} placeholder={S().prefs.myName} aria-label="他在信里叫你"/></label>
@@ -103,13 +157,7 @@ function Pace({p,close}:{p:Persona;close:()=>void}){
     <Row title="回信写多长" items={mailLens} cur={b.mailLen??1} set={i=>setBox(p.id,{mailLen:i})}/>
     <Row title="他会主动写信吗" items={mailPros} cur={b.mailPro??0} set={i=>{if(i===(b.mailPro??0))return;setBox(p.id,{mailPro:i,mailProAt:Date.now()});planProMail(p);}}/>
     {when&&<p className="hint ml-when" role="status">{when==='none'?`${p.name}还没有字卡，写不出信。加了字卡以后会自己排上。`:`下一封已经排上了，${when}会到。从选好的那一刻算起，他睡觉的钟点不送。`}</p>}
-    <h3>{p.name} 会夹在信里的照片</h3>
-    <div className="ml-pics">
-      {pics.map(x=><button key={x} className={gone===x?'sure':''} onClick={()=>{if(gone!==x){setGone(x);return;}setGone('');setBox(p.id,{mailPics:(box(p.id).mailPics??[]).filter(y=>y!==x)});}} aria-label={gone===x?'再点一次，拿掉这张':'他的一张照片，点两次拿掉'}><Pic id={x} alt=""/>{gone===x&&<span>再点一次拿掉</span>}</button>)}
-      <button className="add" onClick={()=>pick.current?.click()} disabled={busy} aria-label="加照片"><Plus size={22} strokeWidth={1.6}/></button>
-    </div>
-    <input ref={pick} type="file" accept="image/*" multiple hidden onChange={e=>{const fs=[...(e.target.files??[])];e.target.value='';void addPics(fs);}}/>
-    <p className="hint">放几张进来，他偶尔会挑一张夹在信里。</p>
+    <HisPics p={p}/>
   </Sheet>;
 }
 

@@ -782,7 +782,20 @@ button.ml-photo{cursor:zoom-in}
 .ml-pics button{position:relative;aspect-ratio:1/1;overflow:hidden;background:var(--soft)}
 .ml-pics img{width:100%;height:100%;object-fit:cover;display:block}
 .ml-pics .add{display:grid;place-items:center;color:var(--mute)}
-.ml-pics .sure span{position:absolute;inset:0;display:grid;place-items:center;padding:4px;background:rgba(0,0,0,.6);color:#fff;font-size:11.5px;line-height:1.3;text-align:center}
+.ml-pics button.on img{opacity:.55}
+.ml-pics button.on{box-shadow:inset 0 0 0 2px var(--fg)}
+.ml-pics button i{position:absolute;right:6px;top:6px;width:22px;height:22px;border-radius:50%;display:grid;place-items:center;background:var(--fg);color:var(--bg)}
+.ml-albums{margin-top:10px}
+.ml-albums .chip.shut:not([aria-pressed=true]){color:var(--mute)}
+.ml-albums .chip.plus{padding:0 10px;color:var(--mute)}
+.ml-newalbum{margin-top:10px}
+.ml-act{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:10px;margin-top:12px}
+.ml-act .chips{align-items:center;margin:0}
+.ml-act small{color:var(--mute);font-size:12.5px}
+.ml-act-end{display:flex;gap:16px;margin-left:auto}
+.ml-act .linkish.danger{color:var(--red)}
+.ml-album{margin-top:12px}
+.ml-album .rowbtn{margin-top:10px}
 @media (min-width:700px){.ml-pics{grid-template-columns:repeat(5,1fr)}}
 
 /* 信的设置：每组一行——标题旁边是选中那项的说明，下面一条分段 */
