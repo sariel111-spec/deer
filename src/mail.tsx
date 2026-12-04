@@ -93,13 +93,18 @@ function HisPics({p}:{p:Persona}){
   const shown=a?a.ids.filter(x=>pics.includes(x)):cur==='-'?loose:pics;
   useEffect(()=>{if(cur&&!a&&!(cur==='-'&&loose.length))setCur('');},[cur,!!a,loose.length]);
   const now=()=>box(p.id).mailAlbums??[];
-  const addPics=async(fs:File[])=>{if(!fs.length)return;setBusy(true);let n=0,bad=0;
-    for(const f of fs.slice(0,40)){try{
-      const id=await putImage(f,1400),keep=[...(box(p.id).mailPics??[]),id].slice(-80);
-      // 加进正在看的这一组；照片库满了挤掉的最早那几张，也从各组里拿掉
-      setBox(p.id,{mailPics:keep,...(now().length?{mailAlbums:now().map(x=>({...x,ids:[...x.ids.filter(y=>keep.includes(y)),...(x.id===cur?[id]:[])]}))}:{})});n++;
+  // 照片库最多放 80 张。满了就不再加、说一声——不悄悄把最早的挤掉
+  const addPics=async(fs:File[])=>{if(!fs.length)return;
+    const room=Math.max(0,80-(box(p.id).mailPics??[]).length);
+    if(!room){say('照片库满了（80 张），先拿掉几张再加');return;}
+    setBusy(true);let n=0,bad=0;
+    for(const f of fs.slice(0,room)){try{
+      const id=await putImage(f,1400);
+      // 加进正在看的这一组
+      setBox(p.id,{mailPics:[...(box(p.id).mailPics??[]),id],...(now().length?{mailAlbums:now().map(x=>x.id===cur?{...x,ids:[...x.ids,id]}:x)}:{})});n++;
     }catch{bad++;}}
-    setBusy(false);say(n?`加了 ${n} 张${bad?`，${bad} 张读不了`:''}`:'这些图片读不了，换几张试试');};
+    const left=fs.length-Math.min(fs.length,room);
+    setBusy(false);say(n?`加了 ${n} 张${bad?`，${bad} 张读不了`:''}${left?`；照片库满了（80 张），还有 ${left} 张没加`:''}`:'这些图片读不了，换几张试试');};
   const tap=(x:string)=>setSel(v=>v.includes(x)?v.filter(y=>y!==x):[...v,x]);
   const view=(id:string)=>{setCur(id);setSel([]);setNaming(null);};
   // 一张照片只在一个组里：移进这一组，就从别的组里出来；to 是 '-' 就是放回未分组
