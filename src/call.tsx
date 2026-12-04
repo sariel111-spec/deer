@@ -1,6 +1,6 @@
 // 视频通话的界面：整屏的通话、缩成顶上一粒的「通话中」、他打过来时的来电卡。
 // 通话本身只是一个开始时刻（存在数据里），所以划掉小鹿、挂到后台、换一台设备，回来都还在通话中；只有你点挂断才结束。
-import {useEffect,useRef,useState,useSyncExternalStore} from 'react';
+import {useEffect,useLayoutEffect,useRef,useState,useSyncExternalStore} from 'react';
 import {ChevronDown,ImagePlus,Phone,SwitchCamera,Video,VideoOff} from 'lucide-react';
 import {S,box,putImage,setPersona,useVer,who,type Persona} from './db';
 import {callDecline,callEnd,callStart,clock,lines,onCall,ringing} from './engine';
@@ -14,7 +14,7 @@ let full=false,dialing='';
 let dialT=0;
 const subs=new Set<()=>void>();
 const emit=()=>subs.forEach(f=>f());
-const useUi=()=>useSyncExternalStore(f=>{subs.add(f);return()=>{subs.delete(f);};},()=>(full?'1':'0')+dialing);
+const useUi=()=>useSyncExternalStore(f=>{subs.add(f);return()=>{subs.delete(f);};},()=>(full?'1':'0')+dialing+'|'+lagN);
 /** 从聊天里点视频：没在通话就拨过去，在通话就回到通话画面 */
 export function callOpen(pid:string){
   const on=onCall();
@@ -28,7 +28,20 @@ const hang=(pid:string)=>{clearTimeout(dialT);if(dialing){dialing='';}else callE
 // 缩小：应用里留一个可以拖的小窗；浏览器肯给系统小窗（画中画）的话顺手开一个，切到别的 app 它也浮着
 const shrink=()=>{full=false;emit();if(pipCan()&&!pipBlocked())void pipEnter();};
 const expand=()=>{full=true;emit();if(pipOn())void pipLeave();};
-let spot:{x:number;y:number}|null=null;
+type Spot={x:number;y:number}|null;   // null：还没拖过，在样式定的默认位置
+let spot:Spot=null;
+/* iPhone 从屏幕边上划回上一页时，系统先垫一张那一页离开时的截图，松手后还要停小半秒才换成真的页面。
+   截图里的小窗在它当时的位置——中间把小窗拖走过的话，截图一撤小窗就从旧位置跳到新位置，像是自己动了。
+   所以：离开每一页时记下小窗在哪（miniAt）；划回去时先让真的小窗也待在截图里的位置（miniFrom），等截图撤了再滑到现在的位置。 */
+let lag:Spot|undefined,lagN=0;
+/** 小窗现在在哪。没在显示（没在通话、通话是整屏的）就是 undefined */
+export const miniAt=():Spot|undefined=>onCall()&&!full&&!pipOn()?spot:undefined;
+/** 系统垫的那张截图里，小窗在 was 这个位置 */
+export function miniFrom(was:Spot|undefined){
+  if(was===undefined||miniAt()===undefined)return;
+  if((was?.x??-1)===(spot?.x??-1)&&(was?.y??-1)===(spot?.y??-1))return;
+  lag=was;lagN++;emit();
+}
 
 export function CallLayer(){
   useVer();useUi();
@@ -60,17 +73,37 @@ export function CallLayer(){
 /* 缩小后的小窗：他的画面加通话时长，可以拖到不挡事的地方，点一下回到整屏 */
 function Mini({p,since}:{p:Persona;since:number}){
   const [pos,setPos]=useState(spot);
-  const d=useRef({on:false,moved:false,x:0,y:0,ox:0,oy:0});
-  const down=(e:React.PointerEvent<HTMLButtonElement>)=>{const r=e.currentTarget.getBoundingClientRect();d.current={on:true,moved:false,x:e.clientX,y:e.clientY,ox:r.left,oy:r.top};e.currentTarget.setPointerCapture(e.pointerId);};
+  const el=useRef<HTMLButtonElement>(null),was=useRef<DOMRect|null>(null),[,bump]=useState(0);
+  const d=useRef({on:false,moved:false,id:-1,x:0,y:0,ox:0,oy:0});
+  // 只认按下去的那一根手指；它抬起、被系统收走、或者不再归这个小窗管，这一次拖动就结束
+  const end=()=>{d.current.on=false;d.current.id=-1;};
+  const down=(e:React.PointerEvent<HTMLButtonElement>)=>{
+    if(e.button!==0||d.current.on)return;
+    if(lag!==undefined){lag=undefined;was.current=null;}
+    const r=e.currentTarget.getBoundingClientRect();d.current={on:true,moved:false,id:e.pointerId,x:e.clientX,y:e.clientY,ox:r.left,oy:r.top};
+    try{e.currentTarget.setPointerCapture(e.pointerId);}catch{/* */}
+  };
   const move=(e:React.PointerEvent<HTMLButtonElement>)=>{
-    const s=d.current;if(!s.on)return;
+    const s=d.current;if(!s.on||e.pointerId!==s.id)return;
     const dx=e.clientX-s.x,dy=e.clientY-s.y;if(!s.moved&&Math.abs(dx)<6&&Math.abs(dy)<6)return;
     s.moved=true;const w=e.currentTarget.offsetWidth,h=e.currentTarget.offsetHeight;
     spot={x:Math.max(8,Math.min(innerWidth-w-8,s.ox+dx)),y:Math.max(8,Math.min(innerHeight-h-8,s.oy+dy))};setPos(spot);
   };
-  const up=()=>{const s=d.current;if(s.on&&!s.moved)expand();s.on=false;};
-  const pic=p.callPic??p.avatar;
-  return <button className="callmini" style={pos?{left:pos.x,top:pos.y,right:'auto'}:undefined} onPointerDown={down} onPointerMove={move} onPointerUp={up} onPointerCancel={()=>{d.current.on=false;}}
+  const up=(e:React.PointerEvent<HTMLButtonElement>)=>{const s=d.current;if(!s.on||e.pointerId!==s.id)return;const tap=!s.moved;end();if(tap)expand();};
+  // 划回上一页：先待在截图里的位置，等截图撤了（小半秒）再滑到现在的位置
+  useEffect(()=>{
+    if(lag===undefined)return;
+    const t=setTimeout(()=>{was.current=el.current?.getBoundingClientRect()??null;lag=undefined;bump(n=>n+1);},420);
+    return()=>clearTimeout(t);
+  },[lagN]);
+  useLayoutEffect(()=>{
+    const a=was.current,x=el.current;was.current=null;if(!a||!x||lag!==undefined)return;
+    const b=x.getBoundingClientRect(),dx=a.left-b.left,dy=a.top-b.top;
+    if((!dx&&!dy)||typeof x.animate!=='function'||matchMedia('(prefers-reduced-motion:reduce)').matches)return;
+    x.animate([{transform:`translate(${dx}px,${dy}px)`},{transform:'none'}],{duration:300,easing:'cubic-bezier(.2,.8,.2,1)'});
+  });
+  const at=lag!==undefined?lag:pos,pic=p.callPic??p.avatar;
+  return <button ref={el} className="callmini" style={at?{left:at.x,top:at.y,right:'auto'}:undefined} onPointerDown={down} onPointerMove={move} onPointerUp={up} onPointerCancel={end} onLostPointerCapture={end}
     onKeyDown={e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();expand();}}} aria-label={`正在和${p.name}视频通话，回到通话画面`}>
     {pic?<Pic id={pic}/>:<Avatar id={undefined} name={p.name} size={52}/>}
     <time>{clock(Date.now()-since)}</time>

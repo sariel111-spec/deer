@@ -1,4 +1,4 @@
-import {S,box,list,mapMsgs,packsFor,poke,pushMsg,setBox,setMsg,setPersona,uid,who,whens,unread,type Letter,type Msg,type Persona,type QSheet,type When} from './db';
+import {S,box,grave,list,mapMsgs,packsFor,poke,pushMsg,setBox,setMsg,setPersona,uid,who,whens,unread,type Letter,type Msg,type Persona,type QSheet,type When} from './db';
 import {answer,span,title as quizTitle,type Draft} from './quizcalc';
 import {notify,remind,blip,badge,clearNotes} from './alive';
 import {pushWas,type Ahead} from './push';
@@ -119,7 +119,7 @@ function mail(p:Persona,now:number){
   if(!add.length&&!due.length&&!Object.keys(patch).length)return;
   setBox(p.id,{...patch,letters:[...letters,...add].sort((x,y)=>x.at-y.at)},!('mailDue' in patch));
   // 聊天里也留一行（点了进信箱）：从推送点进来落在聊天页，也看得到信到了。id 跟着信走，别的设备同步过来不会重复
-  for(const l of add){const id='ml'+l.id;if(!list(p.id).some(m=>m.id===id))pushMsg({pid:p.id,from:'ta',kind:'tip',text:l.pro?'给你写了一封信':'给你回了一封信',at:Math.max(Math.min(l.at,now),(list(p.id).at(-1)?.at??0)+1),id});}
+  for(const l of add){const id='ml'+l.id;if(!list(p.id).some(m=>m.id===id)&&!erased(p.id,id))pushMsg({pid:p.id,from:'ta',kind:'tip',text:l.pro?'给你写了一封信':'给你回了一封信',at:Math.max(Math.min(l.at,now),(list(p.id).at(-1)?.at??0)+1),id});}
   // 正开着小鹿（又不在信箱里）：屏幕下方说一声就够了，不再同时弹一条系统通知
   const inApp=add.length>0&&!document.hidden&&first>=backAt&&!location.hash.startsWith('#/f/mail/'+p.id);
   if(add.length&&!inApp&&!(pushWas()&&first<backAt))notify(p,pro?'给你写了一封信':'给你回了一封信','mail');
@@ -143,7 +143,7 @@ function quiz(p:Persona,now:number){
   setBox(p.id,{sheets:all.map(s=>ids.has(s.id)?{...s,got:true}:s)},true);
   let first=0,fresh=0;
   for(const s of due){
-    const id='qz'+s.id;if(list(p.id).some(m=>m.id===id))continue;
+    const id='qz'+s.id;if(list(p.id).some(m=>m.id===id)||erased(p.id,id))continue;
     pushMsg({pid:p.id,from:'ta',kind:'tip',text:'交卷了',at:Math.max(Math.min(s.due,now),(list(p.id).at(-1)?.at??0)+1),id});
     first=first?Math.min(first,s.due):s.due;fresh++;
   }
@@ -173,6 +173,8 @@ const savePlans=()=>{try{localStorage.setItem('cx-plan',JSON.stringify(plans));}
 type Held={pid:string;at:number;id:string;kind:'pro'|'reply'|'call';text:string;src:string;st?:boolean;re?:string};
 let held:Held[]=(()=>{try{const v=JSON.parse(localStorage.getItem('cx-held')??'[]') as Held[];return Array.isArray(v)?v.filter(h=>h&&typeof h.id==='string'&&typeof h.at==='number'):[];}catch{return [];}})();
 const saveHeld=()=>{try{localStorage.setItem('cx-held',JSON.stringify(held));}catch{/* */}};
+/** 这一条是你亲手删掉的（或者在清空聊天之前）：按编号认，不再补 */
+const erased=(pid:string,id:string)=>grave(pid).dead.includes(id);
 const unhold=(id:string)=>{if(held.some(h=>h.id===id)){held=held.filter(h=>h.id!==id);saveHeld();}};
 // grace：页面醒着的时候先让正常的流程去说（带「正在输入」的那种），过了这几秒还没出现的才由这里补
 function settle(now:number,grace:number){
@@ -208,8 +210,8 @@ export function read(pid:string){
 function arrive(p:Persona,text:string,src:string,at:number,re?:string,sticker=false,late=false,id?:string,quiet=false){
   // 这一句还在云端手里（交出去以后还没确认收回来）：云端到点会自己弹通知，这里就不再弹一遍
   const cloud=!!id&&pushWas()&&held.some(h=>h.id===id);
-  // 这一句别的设备已经替他说过、同步过来了：不再说一遍
-  if(id){unhold(id);if(list(p.id).some(m=>m.id===id))return;}
+  // 这一句别的设备已经替他说过、同步过来了：不再说一遍。你删掉的那一句也一样——删了就是删了，不再补说（补了下一次同步又会把它拿掉，看上去就是一闪一闪）
+  if(id){unhold(id);if(list(p.id).some(m=>m.id===id)||erased(p.id,id))return;}
   // 补发的话不能排到已有消息的前面
   at=Math.max(at,(list(p.id).at(-1)?.at??0)+1);
   if(sticker){pushMsg({pid:p.id,from:'ta',kind:'img',text,at,st:true,...(id?{id}:{})});text='[表情]';}
@@ -263,7 +265,10 @@ function replyPlan(p:Persona,at:number):Reply{
 }
 // planned：离开前台时提前排好、交给云端推送过的那几句
 function reply(p:Persona,at:number,planned?:Reply){
-  if(busy.has(p.id))return;busy.add(p.id);
+  if(busy.has(p.id))return;
+  // 该回的那一刻在你清空聊天之前：那一轮已经过去了，不再回
+  if(at<=grave(p.id).cleared){setTyping(p.id,false);return;}
+  busy.add(p.id);
   seen(p.id);
   const plan=planned??replyPlan(p,at),n=plan.lines.length;
   if(plan.at<backAt){
@@ -272,7 +277,7 @@ function reply(p:Persona,at:number,planned?:Reply){
     setTyping(p.id,false);busy.delete(p.id);return;
   }
   // 这几句里已经在聊天里的（别的设备替他说过、或者同步把「还没回」的标记又带了回来）：直接跳过，不为它们再冒一次三个点
-  const said=()=>new Set(list(p.id).slice(-60).map(m=>m.id));
+  const said=()=>new Set([...list(p.id).slice(-60).map(m=>m.id),...grave(p.id).dead.slice(-200)]);
   let i=0,told=false;   // told：这一轮已经弹过一次通知了，后面连着的几句只换通知上的字，不再响一遍
   const step=()=>{
     const now=who(p.id)??p,had=said();
@@ -288,7 +293,7 @@ function reply(p:Persona,at:number,planned?:Reply){
   step();
 }
 /** 这一刻该回的那几句，是不是已经都在聊天里了 */
-const replied=(p:Persona,at:number)=>list(p.id).slice(-60).some(m=>m.id===rid(p,at,0));
+const replied=(p:Persona,at:number)=>list(p.id).slice(-60).some(m=>m.id===rid(p,at,0))||erased(p.id,rid(p,at,0));
 
 /* ── 视频通话：接通之后一直挂着，只有你能挂。开始的时刻存着，划掉小鹿、锁屏、换设备，回来都还在通话中 ── */
 const RING=45000;
@@ -309,14 +314,14 @@ export function callDecline(pid:string){
 }
 const callId=(p:Persona,at:number)=>'c'+proId(p,at);
 function missed(p:Persona,at:number,id:string){
-  if(list(p.id).some(m=>m.id===id))return;
+  if(list(p.id).some(m=>m.id===id)||erased(p.id,id))return;
   pushMsg({pid:p.id,from:'ta',kind:'tip',text:'未接视频通话',at:Math.max(Math.min(at,Date.now()),(list(p.id).at(-1)?.at??0)+1),id});
   badge();
 }
 // 他打过来：还来得及就响；人回来得太晚、或者正和别人通着话，就记一条未接
 function ring(p:Persona,at:number){
   const id=callId(p,at);unhold(id);
-  if(box(p.id).ring?.at===at||list(p.id).some(m=>m.id===id))return;
+  if(box(p.id).ring?.at===at||list(p.id).some(m=>m.id===id)||erased(p.id,id))return;
   if(Date.now()-at>=RING||onCall()){missed(p,at,id);return;}
   setBox(p.id,{ring:{at}},true);
   if(!(at<backAt&&pushWas()))notify(p,'邀请你视频通话');

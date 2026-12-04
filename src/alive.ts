@@ -142,7 +142,7 @@ export function pipSlot(el:HTMLElement|null){
   if(el){v.style.cssText='display:block;width:100%;border-radius:14px;pointer-events:none';el.appendChild(v);void v.play().catch(()=>{});}
   else{v.style.cssText=HIDE;document.body.appendChild(v);if(S().prefs.audio||calling)void v.play().catch(()=>{});else v.pause();}
 }
-const isIOS=()=>/iphone|ipad|ipod/i.test(navigator.userAgent)||(navigator.maxTouchPoints>1&&/macintosh/i.test(navigator.userAgent));
+export const isIOS=()=>/iphone|ipad|ipod/i.test(navigator.userAgent)||(navigator.maxTouchPoints>1&&/macintosh/i.test(navigator.userAgent));
 const standalone=()=>matchMedia('(display-mode: standalone)').matches||!!(navigator as Navigator&{standalone?:boolean}).standalone;
 /** iPhone 上「添加到主屏幕」的 app 里，系统不让网页开画中画（Safari 里可以） */
 export const pipBlocked=()=>isIOS()&&standalone();

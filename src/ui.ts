@@ -45,6 +45,8 @@ if(typeof window!=='undefined')addEventListener('popstate',()=>{
   // 落在一张早就关了的小页留下的那一格上（点小页里的链接走掉时会留下一格）：再退一格，不让这一下返回白按
   if(!shut&&top&&!layers.some(l=>l.id===top)){skip++;history.back();}
 });
+// 刷新之后还停在某张小页垫的那一格上（小页已经不在了）：退掉它，不然第一下划回去是白划
+if(typeof window!=='undefined'&&sheetOf()){skip++;try{history.back();}catch{skip--;}}
 export function useBackClose(close:()=>void){
   const fn=useRef(close);fn.current=close;
   // 在画出来之前就垫好那一格：iPhone 划回去时垫在下面的截图，是垫这一格那一刻屏幕上的样子（还没盖上这一层）
@@ -60,7 +62,14 @@ export function useBackClose(close:()=>void){
       me.alive=false;
       const i=layers.indexOf(me);if(i<0)return;   // 是返回键关的：那一格已经退掉了
       layers.splice(i,1);
-      if(sheetOf()<id)return;                     // 页面已经走到别处去了：不动历史
+      const top=sheetOf();
+      if(top<id){
+        // 页面已经走到别处去了：不动历史。
+        // 例外：现在停着的这一格是一张早就关掉的小页留下的（下面那张先关、把上面这张的格子退掉了）——
+        // 不清掉的话，下一次从屏幕边上划回去只是退掉这一格，页面纹丝不动，像是划不动
+        if(top&&!layers.some(l=>l.id===top)){owed++;clearTimeout(pend);pend=window.setTimeout(()=>{pend=0;const n=owed;owed=0;if(n>0&&sheetOf()===top){skip++;history.go(-n);}else flush();},0);}
+        return;
+      }
       owed++;clearTimeout(pend);
       pend=window.setTimeout(()=>{pend=0;const n=owed;owed=0;if(n>0&&sheetOf()){skip++;history.go(-n);}else flush();},0);
     };

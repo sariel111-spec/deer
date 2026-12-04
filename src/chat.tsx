@@ -35,6 +35,9 @@ function paint(host:HTMLElement|null){
   }
 }
 
+/** 输入框的高度跟着字走。量不出来（还没排版，量到 0）就交还给样式里的最小高度，不写死 */
+function fit(el:HTMLTextAreaElement){el.style.height='auto';const h=el.scrollHeight;el.style.height=h>0?Math.min(120,h)+'px':'';}
+
 export function Chat({p}:{p:Persona}){
   useVer();
   const st=S(),all=list(p.id),typing=isTyping(p.id);
@@ -85,8 +88,13 @@ export function Chat({p}:{p:Persona}){
   // 量高度时要先把输入框缩回一行，这一下聊天区会跟着变高、滚动位置被浏览器往回拽一截（iPhone 上拽了就不还）：
   // 所以量完一定把位置放回去——原本贴着底的贴回底，在翻旧记录的回到原处
   useLayoutEffect(()=>{const el=box.current;if(!el)return;const sc0=sc.current,top0=sc0?.scrollTop??0;
-    el.style.height='auto';el.style.height=Math.min(120,el.scrollHeight)+'px';
+    fit(el);
     if(near.current&&!keep.current)toEnd();else if(sc0&&sc0.scrollTop!==top0){sc0.scrollTop=top0;lastTop.current=top0;}},[text,p.id]);
+  // 输入框还没排出来的时候（页面在后台被打开、正被系统盖着）量到的高度是 0：那一下不能把 0 写死，等它排出来了再量一次
+  useEffect(()=>{const el=box.current;if(!el||typeof ResizeObserver!=='function')return;let w=el.clientWidth;
+    let raf=0;const ro=new ResizeObserver(()=>{const n=el.clientWidth;if(n===w)return;w=n;cancelAnimationFrame(raf);raf=requestAnimationFrame(()=>{fit(el);if(near.current&&!keep.current)toEnd();});});ro.observe(el);
+    const back=()=>{if(!document.hidden)fit(el);};document.addEventListener('visibilitychange',back);addEventListener('pageshow',back);
+    return()=>{cancelAnimationFrame(raf);ro.disconnect();document.removeEventListener('visibilitychange',back);removeEventListener('pageshow',back);};},[p.id]);
   useEffect(()=>{try{if(text)localStorage.setItem(draftKey(p.id),text);else localStorage.removeItem(draftKey(p.id));}catch{/* 存不了草稿不要紧 */}},[text,p.id]);
   const onScroll=()=>{
     const el=sc.current;if(!el)return;

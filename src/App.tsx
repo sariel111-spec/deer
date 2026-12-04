@@ -3,10 +3,11 @@ import {flushSync} from 'react-dom';
 import {House,Layers,MessageCircle,Settings2,SquarePen} from 'lucide-react';
 import {S,addPersona,getImage,peekImage,importAll,list,storageDown,unread,useVer,who} from './db';
 import {isTyping} from './engine';
+import {isIOS} from './alive';
 import {Cards,Settings,Home,Sheet,SyncPanel,say,Toast} from './pages';
 import {Chat,peek} from './chat';
 import {Feature} from './more';
-import {CallLayer} from './call';
+import {CallLayer,miniAt,miniFrom} from './call';
 import {Help} from './help';
 import {auto,enter} from './ui';
 
@@ -39,16 +40,26 @@ type VT=Document&{startViewTransition?:(f:()=>void)=>unknown};
 export const nav={from:''};
 // 浏览器历史里的每一页编一个号（记在 history.state 里）：号变小了就是往回走。每一页离开时滚到哪儿，照这个号记着
 const stamp=():number|undefined=>{try{const v=(history.state as {i?:unknown}|null)?.i;return typeof v==='number'?v:undefined;}catch{return undefined;}};
-const route={shown:typeof location!=='undefined'?location.hash:'',i:0,top:0,tops:new Map<number,number>(),set:null as ((h:string)=>void)|null};
-if(typeof window!=='undefined'){const v=stamp();if(v===undefined){try{history.replaceState({...(history.state as object|null),i:0},'');}catch{/* */}}else route.i=v;}
+const route={shown:typeof location!=='undefined'?location.hash:'',i:0,top:0,tops:new Map<number,number>(),spots:new Map<number,ReturnType<typeof miniAt>>(),set:null as ((h:string)=>void)|null};
+/** 这一页往回该到哪儿（聊天 → 消息列表，功能页 → 他的主页，分组 → 字卡，设置里的一页 → 设置） */
+const parentOf=(h:string)=>{const [,a,b,c]=h.replace(/^#\/?/,'/').split('/');return a==='c'&&b?'#/inbox':a==='f'&&c?'#/us/'+c:a==='cards'&&b?'#/cards':a==='set'&&b?'#/set':'';};
+if(typeof window!=='undefined'){const v=stamp();if(v===undefined){
+  // 第一次打开就直接落在里面的一页（点通知进来、从别处带着网址进来）：历史里只有这一页，从屏幕边上划、按返回键都没有地方可回。
+  // 在它下面垫一页该回去的地方，划回去就和平时一样
+  const h=location.hash,up=parentOf(h);
+  try{if(up){history.replaceState({i:0},'',up);history.pushState({i:1},'',h);route.i=1;}else history.replaceState({...(history.state as object|null),i:0},'');}catch{/* */}
+}else route.i=v;}
 function turn(){
   const to=location.hash;if(to===route.shown||!route.set)return;
   const now=performance.now(),sc=document.querySelector<HTMLElement>('main.page');
   if(sc)route.tops.set(route.i,sc.scrollTop);
+  route.spots.set(route.i,miniAt());   // 通话小窗这一刻在哪：系统给这一页留的截图里它就在这儿
   let v=stamp(),old=false;
   if(v===undefined){v=Math.max(route.i,...route.tops.keys())+1;try{history.replaceState({...(history.state as object|null),i:v},'');}catch{/* */}}   // 新走到的一页
   else old=true;                                                                                       // 历史里已有的一页：往回或者往前
   route.top=old?route.tops.get(v)??0:0;route.i=v;
+  // 手指从屏幕边上划回来的（iPhone 会先垫那张截图）：小窗先待在截图里的位置，再滑到现在的位置
+  if(old&&!(!tap.used&&now-tap.at<200)&&now-edge.at<4000&&isIOS())miniFrom(route.spots.get(v));
   nav.from=route.shown;route.shown=to;
   const d=document as VT,w=window as unknown as {__ghost?:number};
   const byHand=!tap.used&&now-tap.at<200&&now-edge.at>900;tap.used=true;   // 点出来的换页紧跟着那一下点（几十毫秒）；手指划一趟回去至少要两三百毫秒，所以隔得久的不算点出来的
