@@ -1,6 +1,6 @@
 import {useEffect,useLayoutEffect,useMemo,useRef,useState,useSyncExternalStore} from 'react';
 import {Bookmark,Check,ChevronDown,ChevronLeft,ChevronRight,EyeOff,Grid3x3,GripHorizontal,Heart,Mail,Menu,Pin,Plus,Search,Trash2,X} from 'lucide-react';
-import {S,storage,addCards,addDeck,addPersona,box,clearMsgs,deckFn,dropCards,dropDeck,dropPersona,dupCards,exportAll,fns,importAll,list,putImage,readCards,setCard,setDeck,setPersona,setPrefs,shareDeck,unread,uses,useVer,whens,wipe,
+import {S,storage,addCards,cardKey,editCard,addDeck,addPersona,box,clearMsgs,deckFn,dropCards,dropDeck,dropPersona,dupCards,exportAll,fns,importAll,list,putImage,readCards,setCard,setDeck,setPersona,setPrefs,shareDeck,unread,uses,useVer,whens,wipe,
   type Deck,type Fn,type Persona,type Use,type When} from './db';
 import {onPush,pushLink,pushLive,pushOff,pushOn,pushPrep,pushSet,pushTest,pushUnlink} from './push';
 import {apply,askNotify,audioLive,audioOn,lastAway,notify,onPip,pipEnter,pipLeave,pipSlot,setMode,status,wakeLive} from './alive';
@@ -309,6 +309,9 @@ export function Cards({deckId}:{deckId?:string}){
   const [name,setName]=useState(''),[add,setAdd]=useState(false),[q,setQ]=useState(''),[kind,setKind0]=useState<'all'|Fn>(()=>{try{const v=sessionStorage.getItem('cx-ctab');return v==='chat'||v==='check'||v==='cycle'?v:'all';}catch{return 'all';}});
   const setKind=(k:'all'|Fn)=>{setKind0(k);try{sessionStorage.setItem('cx-ctab',k);}catch{/* */}};
   const dups=useMemo(()=>dupCards(),[st.decks]),[dup,setDup]=useState(false);
+  // 提醒哪些：同一句话在同一个分组里出现两次，或者出现在同一位在用的两个分组里（用途一不一样都算）。只是不同的人各有一张的不提醒
+  const flagged=useMemo(()=>dups.filter(g=>g.at.some((x,i)=>g.at.slice(0,i).some(k=>sameWho(st,k,x)))),[dups,st.personas]);   // eslint-disable-line react-hooks/exhaustive-deps
+  const hard=flagged.length;
   if(d)return <DeckPage d={d}/>;
   const make=()=>{const n=name.trim();if(!n)return;const x=addDeck(n,kind==='all'?undefined:kind);setName('');setAdd(false);go('#/cards/'+x.id);};
   // 搜字卡：在所有分组里找这几个字；分组的名字对得上也算
@@ -321,8 +324,8 @@ export function Cards({deckId}:{deckId?:string}){
     if(!f)return;
     const groups=readCards(await f.text());
     if(!groups.length){say('这个文件里没读到字卡');return;}
-    let n=0;for(const g of groups){const x=addDeck(groups.length===1&&g.name==='导入的分组'?f.name.replace(/\.[^.]+$/,''):g.name);n+=addCards(x.id,g.lines.join('\n')).added;}
-    say(`导入了 ${groups.length} 个分组，共 ${n} 张`);
+    let n=0,rep=0;for(const g of groups){const x=addDeck(groups.length===1&&g.name==='导入的分组'?f.name.replace(/\.[^.]+$/,''):g.name),r=addCards(x.id,g.lines.join('\n'));n+=r.added;rep+=r.dup;}
+    say(`导入了 ${groups.length} 个分组，共 ${n} 张${rep?`，${rep} 张重复的没加`:''}`);
   };
   const row=(x:Deck)=>{
     const users=st.personas.filter(p=>p.decks.includes(x.id));
@@ -343,11 +346,11 @@ export function Cards({deckId}:{deckId?:string}){
         :!named.length&&<p className="empty">没有带「{term}」的字卡。</p>}
     </>:<>
       {tabs&&<div className="seg ctabs" role="tablist" aria-label="看哪些分组">{([['all','全部'],...fns.map(f=>[f.id,f.name])] as ['all'|Fn,string][]).map(([id,n])=><button key={id} role="tab" aria-selected={kind===id} onClick={()=>setKind(id)}>{n}</button>)}</div>}
-      {dups.length>0&&<p className="cdup"><span>有 {dups.length} 句话重复了</span><button className="linkish" onClick={()=>setDup(true)}>整理</button></p>}
+      {hard>0&&<p className="cdup"><span>有 {hard} 句话重复了</span><button className="linkish" onClick={()=>setDup(true)}>整理</button></p>}
       {st.decks.length?(shownDecks.length?<ul className="decks">{shownDecks.map(row)}</ul>:<p className="empty">还没有「{fns.find(f=>f.id===kind)?.name}」的分组。点右上角的 + 新建一个，或者打开一个分组把用途改过来。</p>)
         :<div className="ml-none"><p>他说的每一句话，都是从字卡里抽出来的。<br/>先建一个分组，把他会说的话一行一句放进去。</p><button className="btn" onClick={()=>setAdd(true)}>建第一个分组</button></div>}
     </>}
-    {dup&&<DupSheet groups={dups} close={()=>setDup(false)}/>}
+    {dup&&<DupSheet groups={flagged} close={()=>setDup(false)}/>}
     {add&&<Sheet title={tabs&&kind!=='all'&&kind!=='chat'?`新分组 · ${fns.find(f=>f.id===kind)?.name}`:'新分组'} close={()=>setAdd(false)}>
       <form className="newdeck" onSubmit={e=>{e.preventDefault();make();}}><input value={name} onChange={e=>setName(e.target.value)} placeholder={kind==='check'?'分组的名字，比如 他的报备':kind==='cycle'?'分组的名字，比如 经期中':'分组的名字，比如 日常'} aria-label="新分组的名字" autoFocus={auto}/><button className="btn sm" disabled={!name.trim()}>新建</button></form>
       <p className="hint"><button type="button" className="linkish" onClick={()=>{setAdd(false);file.current?.click();}}>或者从文件导入</button>（一行一句的文本，或别的传讯网站导出的文件）</p>
@@ -356,13 +359,23 @@ export function Cards({deckId}:{deckId?:string}){
 }
 /* 去重：所有分组放在一起比。每句话留哪几张她说了算——点亮的留下，没点亮的删掉 */
 type Dup=ReturnType<typeof dupCards>[number];
+/** 两张说同一句话的字卡是不是同一位在用：在同一个分组里，或者有同一个人在用的两个分组里 */
+function sameWho(st:ReturnType<typeof S>,a:Dup['at'][number],b:Dup['at'][number]){
+  return a.d.id===b.d.id||st.personas.some(p=>p.decks.includes(a.d.id)&&p.decks.includes(b.d.id));
+}
+/** 两张说同一句话的字卡默认删不删一张：在同一个分组里，或者同一种用途、又有同一个人在用的两个分组里 */
+function sameUse(st:ReturnType<typeof S>,a:Dup['at'][number],b:Dup['at'][number]){
+  if(a.d.id===b.d.id)return true;
+  if(deckFn(a.d)!==deckFn(b.d))return false;
+  const ua=st.personas.filter(p=>p.decks.includes(a.d.id));
+  return ua.some(p=>p.decks.includes(b.d.id));
+}
 function DupSheet({groups,close}:{groups:Dup[];close:()=>void}){
   const st=S(),[armed,twice]=useTwice();
   const key=(x:Dup['at'][number])=>x.d.id+'/'+x.c.id;
   // 默认：每句留最前面那一张。和它在同一个分组里的、或者同一种用途又有同一个人在用的，算真的重复，默认删掉；
   // 给不同的人用、用途不一样（比如一张在日常、一张在报备）的，默认各留一张
-  const users=(id:string)=>st.personas.filter(p=>p.decks.includes(id)).map(p=>p.id);
-  const same=(a:Dup['at'][number],b:Dup['at'][number])=>a.d.id===b.d.id||(deckFn(a.d)===deckFn(b.d)&&users(a.d.id).some(u=>users(b.d.id).includes(u)));
+  const same=(a:Dup['at'][number],b:Dup['at'][number])=>sameUse(st,a,b);
   const [off,setOff]=useState<Set<string>>(()=>{const v=new Set<string>();
     for(const g of groups){const kept:Dup['at']=[];for(const x of g.at){if(kept.some(k=>same(k,x)))v.add(key(x));else kept.push(x);}}
     return v;});
@@ -373,7 +386,7 @@ function DupSheet({groups,close}:{groups:Dup[];close:()=>void}){
     setOff(v);};
   const run=()=>{dropCards(groups.flatMap(g=>g.at.filter(x=>off.has(key(x))).map(x=>({d:x.d.id,c:x.c.id}))));say(`删掉了 ${total} 张重复的`);close();};
   return <Sheet title="重复的字卡" close={close}>
-    <p className="hint first">所有分组放在一起比过了。点亮的留下，没点亮的删掉；给不同的人用、用途不一样的分组，默认各留一张。</p>
+    <p className="hint first">点亮的留下，没点亮的删掉。用途一样的已经替你选好；用途不一样的默认都留着，想删就点灭。</p>
     <ul className="dups">{sorted.slice(0,120).map(g=><li key={key(g.at[0])}>
       <p>{g.t}</p>
       <div className="chips">{g.at.map(x=><button key={key(x)} className="chip" aria-pressed={!off.has(key(x))} onClick={()=>flip(g,x)} aria-label={`${x.d.name} 里的这一张：${off.has(key(x))?'会删掉，点一下留着':'留着，点一下删掉'}`}>{x.d.name}</button>)}</div>
@@ -389,7 +402,23 @@ function DeckPage({d}:{d:Deck}){
   const [q,setQ]=useState(()=>{try{const v=sessionStorage.getItem('cx-find')??'';sessionStorage.removeItem('cx-find');return v;}catch{return '';}});
   const [sure,setSure]=useState(false);
   const [armed,twice]=useTwice();
-  const add=()=>{const r=addCards(d.id,text);setText('');say(r.added?`加了 ${r.added} 张${r.dup?`，${r.dup} 张重复的没加`:''}`:r.dup?'这些都已经有了':'先写点什么');};
+  const add=()=>{
+    const before=new Set(d.cards.map(c=>c.id)),r=addCards(d.id,text);setText('');
+    // 刚加的这几句，别的分组里（同一位在用、用途也一样的）是不是已经有了：加是照加，顺口说一声在哪
+    const now=S(),me=now.decks.find(x=>x.id===d.id),fresh=new Set((me?.cards??[]).filter(c=>!before.has(c.id)).map(c=>cardKey(c.t)));
+    const users=now.personas.filter(p=>p.decks.includes(d.id)),twin=fresh.size?now.decks.filter(x=>x.id!==d.id&&deckFn(x)===deckFn(d)&&users.some(p=>p.decks.includes(x.id))&&x.cards.some(c=>fresh.has(cardKey(c.t)))):[];
+    const also=twin.length?`；其中有的「${twin[0].name}」${twin.length>1?'等分组':''}里也有`:'';
+    say(r.added?`加了 ${r.added} 张${r.dup?`，${r.dup} 张重复的没加`:''}${also}`:r.dup?'这些都已经有了':'先写点什么');
+  };
+  // 改一张：点那句话，就地变成输入框。回车或点别处存下，Esc 不改
+  const [ed,setEd]=useState(''),[val,setVal]=useState(''),skip=useRef(false);
+  const save=(blur:boolean)=>{
+    if(!ed||skip.current){skip.current=false;return;}
+    const r=editCard(d.id,ed,val);
+    if(r==='dup'){say('这个分组里已经有这一句了');if(blur)setEd('');return;}
+    if(r==='empty'){say('空着存不了；不要这张的话，点右边删掉');if(blur)setEd('');return;}
+    skip.current=!blur;setEd('');if(r==='ok')say('改好了');
+  };
   const all=q.trim()?d.cards.filter(c=>c.t.includes(q.trim())):d.cards,fn=deckFn(d);
   // 字卡上千张的时候先画前面一段，往下滑到底再接着画（不然一点开要等它把一千多行全画完）
   const [lim,setLim]=useState(150),tail=useRef<HTMLDivElement>(null);
@@ -416,8 +445,11 @@ function DeckPage({d}:{d:Deck}){
     <button className="btn sm" onClick={add} disabled={!text.trim()}>加进去</button>
 
     <div className="list-head"><h3>{d.cards.length} 张</h3><label className="find"><Search size={15}/><input value={q} onChange={e=>setQ(e.target.value)} placeholder="搜" aria-label="搜字卡"/></label></div>
+    {d.cards.length>0&&<p className="hint cedit-tip">点一句话可以直接改。</p>}
     <ul className="cards">{shown.map(c=><li key={c.id} className={c.off?'off':''}>
-      <span>{c.t}</span>
+      {ed===c.id?<textarea className="cedit" autoFocus rows={1} value={val} maxLength={200} onChange={e=>setVal(e.target.value.replace(/[\r\n]+/g,' '))} onFocus={e=>{const n=e.target.value.length;try{e.target.setSelectionRange(n,n);}catch{/* */}}}
+          onKeyDown={e=>{if(enter(e)){e.preventDefault();save(false);}else if(e.key==='Escape'){e.stopPropagation();skip.current=true;setEd('');}}} onBlur={()=>save(true)} aria-label="改这张字卡" enterKeyHint="done"/>
+        :<button className="ctext" onClick={()=>{skip.current=false;setEd(c.id);setVal(c.t);}} aria-label={`改这一句：${c.t}`}><span>{c.t}</span></button>}
       <button className="ico sm" onClick={()=>setCard(d.id,c.id,{off:!c.off})} aria-label={c.off?'恢复这张':'先不用这张'} aria-pressed={!!c.off}><EyeOff size={17} strokeWidth={1.7}/></button>
       <button className={`ico sm${armed===c.id?' danger':''}`} onClick={twice(c.id,()=>setCard(d.id,c.id,null))} aria-label={armed===c.id?'再点一次，删掉这张':'删掉这张'}>{armed===c.id?<small>再点一次</small>:<Trash2 size={17} strokeWidth={1.7}/>}</button>
     </li>)}</ul>

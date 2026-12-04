@@ -339,20 +339,31 @@ export const shareDeck=(deckId:string,pid:string,on:boolean)=>{
   const p=who(pid);if(!p)return;
   setPersona(pid,{decks:on?[...new Set([...p.decks,deckId])]:p.decks.filter(x=>x!==deckId)});
 };
+/** 两张字卡算不算同一句话：不看空格（「想你 了」和「想你了」是同一句）。加字卡、改字卡、去重用的是同一把尺 */
+export const cardKey=(t:string)=>t.replace(/\s+/g,'');
 // 一行一句地加，重复的不要
 export function addCards(deckId:string,text:string):{added:number;dup:number}{
   const d=state.decks.find(x=>x.id===deckId);if(!d)return {added:0,dup:0};
-  const have=new Set(d.cards.map(c=>c.t));
+  const have=new Set(d.cards.map(c=>cardKey(c.t)));
   const lines=text.split(/\r?\n/).map(x=>x.trim()).filter(Boolean);
   const fresh:Card[]=[];let dup=0;
-  for(const t of lines){if(have.has(t)){dup++;continue;}have.add(t);fresh.push({id:uid(),t});}
+  for(const t of lines){const k=cardKey(t);if(have.has(k)){dup++;continue;}have.add(k);fresh.push({id:uid(),t});}
   if(fresh.length)setDeck(deckId,{cards:[...d.cards,...fresh]});
   return {added:fresh.length,dup};
+}
+/** 改一张字卡上的字。同一个分组里已经有这句了（dup）、改成空的（empty）都不改；聊天记录里他说过的话不跟着变 */
+export function editCard(deckId:string,cardId:string,text:string):'ok'|'same'|'empty'|'dup'{
+  const d=state.decks.find(x=>x.id===deckId),c=d?.cards.find(x=>x.id===cardId);if(!d||!c)return 'same';
+  const t=text.replace(/[\r\n]+/g,' ').trim();
+  if(!t)return 'empty';
+  if(t===c.t)return 'same';
+  const k=cardKey(t);if(d.cards.some(x=>x.id!==cardId&&cardKey(x.t)===k))return 'dup';
+  setCard(deckId,cardId,{t});return 'ok';
 }
 /** 所有分组放在一起比：说的是同一句话的字卡（不看空格）。每一组至少两张，照分组的先后排 */
 export function dupCards():{t:string;at:{d:Deck;c:Card}[]}[]{
   const m=new Map<string,{d:Deck;c:Card}[]>();
-  for(const d of state.decks)for(const c of d.cards){const k=c.t.replace(/\s+/g,'');if(!k)continue;const a=m.get(k);if(a)a.push({d,c});else m.set(k,[{d,c}]);}
+  for(const d of state.decks)for(const c of d.cards){const k=cardKey(c.t);if(!k)continue;const a=m.get(k);if(a)a.push({d,c});else m.set(k,[{d,c}]);}
   return [...m.values()].filter(a=>a.length>1).map(a=>({t:a[0].c.t,at:a}));
 }
 /** 一次删掉好几张（可以在不同的分组里）：每个分组只记一次改动、只存一次 */

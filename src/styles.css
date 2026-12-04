@@ -179,7 +179,10 @@ h3{font-size:13px;font-weight:600;color:var(--mute);margin-top:26px;margin-botto
 .find{display:flex;align-items:center;gap:6px;height:34px;padding:0 11px;border-radius:99px;background:var(--soft);color:var(--mute)}
 .find input{width:110px;border:0;outline:0;background:none;font-size:16px;color:var(--fg)}
 .cards li{display:flex;align-items:center;gap:2px;min-height:46px;padding-left:16px;padding-right:6px;border-bottom:1px solid var(--line)}
-.cards span{flex:1;min-width:0;padding:8px 0;overflow-wrap:anywhere}
+.cards .ctext{flex:1;min-width:0;display:block;text-align:left;color:inherit;font:inherit;line-height:inherit;border-radius:8px}
+.cards span{display:block;padding:8px 0;overflow-wrap:anywhere}
+.cards .cedit{flex:1;min-width:0;display:block;margin:5px 0 5px -9px;padding:6px 9px;border:0;border-radius:10px;box-shadow:inset 0 0 0 1px var(--mute);background:var(--bg);outline:0;resize:none;field-sizing:content;font:inherit;font-size:16px;line-height:1.5;color:inherit}
+.cedit-tip{margin-top:2px;margin-bottom:0}
 .cards .off span{color:var(--mute);text-decoration:line-through}
 .cards .ico{color:var(--mute)}.cards .ico[aria-pressed=true]{color:var(--fg)}
 .deck>.chip.danger{margin-top:28px}
