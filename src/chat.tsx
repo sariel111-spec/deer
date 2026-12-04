@@ -1,6 +1,6 @@
 import {useEffect,useLayoutEffect,useRef,useState} from 'react';
-import {Bookmark,Camera,ChevronDown,ChevronLeft,Copy,Dices,EyeOff,Hand,Heart,Image as ImageIcon,Info,Mail,ListChecks,MapPin,Plus,RefreshCw,Reply,Search,Smile,Trash2,Undo2,Video,X} from 'lucide-react';
-import {S,addPack,box,dropPack,list,packsFor,pushMsg,putImage,setCard,setMsg,setPack,setPrefs,useVer,type Msg,type Pack,type Persona} from './db';
+import {Bookmark,Camera,ChevronDown,ChevronLeft,Copy,Dices,EyeOff,Hand,Heart,Image as ImageIcon,Info,Mail,ListChecks,MapPin,PenLine,Plus,RefreshCw,Reply,Search,Smile,Trash2,Undo2,Video,X} from 'lucide-react';
+import {S,addPack,box,dropPack,editCard,list,packsFor,pushMsg,putImage,setCard,setMsg,setPack,setPrefs,useVer,type Deck,type Msg,type Pack,type Persona} from './db';
 import {hisCheck,isTyping,onCall,pool,read,redraw,sent,setActive} from './engine';
 import {Tell} from './check';
 import {shown} from './quizcalc';
@@ -46,7 +46,7 @@ export function Chat({p}:{p:Persona}){
   const [text,setText]=useState(()=>{try{return localStorage.getItem(draftKey(p.id))??'';}catch{return '';}});
   const [re,setRe]=useState<Msg|null>(null);
   const [menu,setMenu]=useState<Msg|null>(null);
-  const [edit,setEdit]=useState(false),[more,setMore]=useState(false),[ck,setCk]=useState(false);
+  const [edit,setEdit]=useState(false),[more,setMore]=useState(false),[ck,setCk]=useState(false),[fix,setFix]=useState<Msg|null>(null);
   const [panel,setPanel]=useState(''),[manage,setManage]=useState('');   // panel：''关着、'emo' 或某个表情包分组的 id
   const [q,setQ]=useState<string|null>(null);
   const [view,setView]=useState('');
@@ -140,6 +140,7 @@ export function Chat({p}:{p:Persona}){
     copy:(m:Msg)=>{void navigator.clipboard?.writeText(m.text);say('复制了');setMenu(null);},
     fav:(m:Msg)=>{setMsg(p.id,m.id,{fav:!m.fav});say(m.fav?'从收藏里拿掉了':'收藏了');setMenu(null);},
     again:(m:Msg)=>{if(!redraw(p.id,m.id))say('他没有别的字卡可换');setMenu(null);},
+    fix:(m:Msg)=>{setMenu(null);setFix(m);},
     mute:(m:Msg)=>{for(const s of (m.src??'').split(',')){const [d,c]=s.split('/');if(d&&c)setCard(d,c,{off:true});}say('这句先收起来了，在字卡里可以恢复');setMenu(null);},
     unsend:(m:Msg)=>{setMsg(p.id,m.id,{kind:'tip',text:'你撤回了一条消息',re:undefined,react:'',like:false,fav:false,st:false});setMenu(null);},
     drop:(m:Msg)=>{setMsg(p.id,m.id,null);setMenu(null);},
@@ -226,6 +227,7 @@ export function Chat({p}:{p:Persona}){
       </ul>
     </Sheet>}
     {ck&&<Sheet title="报备" close={()=>setCk(false)}><Tell p={p} done={()=>setCk(false)}/><p className="hint"><a href={`#/f/check/${p.id}`}>看今天的报备</a></p></Sheet>}
+    {fix&&<FixSheet m={fix} close={()=>setFix(null)}/>}
     {edit&&<PersonaSheet p={p} close={()=>setEdit(false)}/>}
   </main>;
 }
@@ -266,8 +268,37 @@ function PackSheet({k,close,gone}:{k:Pack;close:()=>void;gone:()=>void}){
   </Sheet>;
 }
 
+/** 这句话出自哪几张字卡（拼出来的一句会有好几张）。字卡已经删了的不算 */
+function cardsOf(m:Msg){
+  const out:{d:Deck;c:Deck['cards'][number]}[]=[];
+  for(const s of (m.src??'').split(',')){const [di,ci]=s.split('/'),d=S().decks.find(x=>x.id===di),c=d?.cards.find(x=>x.id===ci);if(d&&c&&!out.some(o=>o.c.id===c.id&&o.d.id===d.id))out.push({d,c});}
+  return out;
+}
+/* 聊天里长按他的一句话 →「改这张字卡」：不用退出去找，就地把那张字卡的字改掉。改的是字卡，他以后再说就是新的；这一条已经说出口的不变 */
+function FixSheet({m,close}:{m:Msg;close:()=>void}){
+  useVer();
+  const cs=cardsOf(m),[val,setVal]=useState<Record<string,string>>(()=>Object.fromEntries(cs.map(x=>[x.d.id+'/'+x.c.id,x.c.t])));
+  const changed=cs.filter(x=>(val[x.d.id+'/'+x.c.id]??x.c.t).trim()!==x.c.t);
+  const save=()=>{
+    let n=0;
+    for(const x of changed){const r=editCard(x.d.id,x.c.id,val[x.d.id+'/'+x.c.id]);
+      if(r==='empty'){say('空着存不了；不想要这张，去字卡里删掉');return;}
+      if(r==='dup'){say(`「${x.d.name}」里已经有这一句了`);return;}
+      if(r==='ok')n++;}
+    if(n)say(n>1?`改好了 ${n} 张`:'改好了');close();
+  };
+  return <Sheet title={cs.length>1?'改这几张字卡':'改这张字卡'} close={close}>
+    {cs.length?<>
+      {cs.map(x=>{const k=x.d.id+'/'+x.c.id;return <label key={k} className="fixc"><small>{x.d.name}{x.c.off?' · 停用了':''}</small>
+        <textarea value={val[k]??''} onChange={e=>setVal(v=>({...v,[k]:e.target.value}))} rows={2} aria-label={`「${x.d.name}」里的这张字卡`} onKeyDown={e=>{if(enter(e)){e.preventDefault();if(changed.length)save();}}}/></label>;})}
+      <p className="hint">改的是字卡，他以后再说就是新的；聊天里这一条已经说出口的不变。</p>
+      <button className="btn" disabled={!changed.length} onClick={save}>存下</button>
+    </>:<p className="empty">这句话的字卡已经不在了。</p>}
+  </Sheet>;
+}
+
 /* 长按一条消息：背景虚掉，上面一条表情，下面一张小菜单 */
-type Acts=Record<'reply'|'copy'|'fav'|'again'|'mute'|'unsend'|'drop',(m:Msg)=>void>&{react:(m:Msg,e:string)=>void};
+type Acts=Record<'reply'|'copy'|'fav'|'again'|'fix'|'mute'|'unsend'|'drop',(m:Msg)=>void>&{react:(m:Msg,e:string)=>void};
 function Ctx({m,close,act}:{m:Msg;close:()=>void;act:Acts}){
   useEffect(()=>{const on=(e:KeyboardEvent)=>{if(e.key==='Escape')close();};addEventListener('keydown',on);return()=>removeEventListener('keydown',on);},[close]);
   const mine=m.from==='me',tip=m.kind==='tip',now=m.react??(m.like?'❤️':''),out=useDismiss(close),[armed,twice]=useTwice();
@@ -281,6 +312,7 @@ function Ctx({m,close,act}:{m:Msg;close:()=>void;act:Acts}){
       {m.kind==='text'&&<Item on={()=>act.copy(m)} label="复制" icon={<Copy size={18} strokeWidth={1.7}/>}/>}
       {!tip&&<Item on={()=>act.fav(m)} label={m.fav?'取消收藏':'收藏'} icon={<Bookmark size={18} strokeWidth={1.7} fill={m.fav?'currentColor':'none'}/>}/>}
       {!mine&&m.kind==='text'&&<Item on={()=>act.again(m)} label="换一句" icon={<RefreshCw size={18} strokeWidth={1.7}/>}/>}
+      {!mine&&m.kind==='text'&&cardsOf(m).length>0&&<Item on={()=>act.fix(m)} label="改这张字卡" icon={<PenLine size={18} strokeWidth={1.7}/>}/>}
       {!mine&&m.kind==='text'&&m.src&&<Item on={()=>act.mute(m)} label="这句以后不说" icon={<EyeOff size={18} strokeWidth={1.7}/>}/>}
       {mine&&!tip?<Item on={()=>act.unsend(m)} label="撤回" icon={<Undo2 size={18} strokeWidth={1.7}/>} red/>
         :<Item on={twice('drop',()=>act.drop(m))} label={armed==='drop'?'再点一次，删除':'删除'} icon={<Trash2 size={18} strokeWidth={1.7}/>} red/>}

@@ -795,6 +795,11 @@ button.ml-photo{cursor:zoom-in}
 .ml-act-end{display:flex;gap:16px;margin-left:auto}
 .ml-act .linkish.danger{color:var(--red)}
 .ml-album{margin-top:12px}
+.fixc{display:block;margin-top:12px}
+.fixc small{display:block;margin-bottom:6px;color:var(--mute);font-size:12.5px}
+.fixc textarea{display:block;width:100%;padding:10px 13px;border:1px solid var(--line);border-radius:12px;background:var(--bg);outline:0;font-size:16px;line-height:1.45;resize:none;color:var(--fg);field-sizing:content;min-height:44px}
+.fixc textarea:focus{border-color:var(--mute)}
+.fixc~.btn{width:100%;margin-top:14px}
 .ml-album .rowbtn{margin-top:10px}
 @media (min-width:700px){.ml-pics{grid-template-columns:repeat(5,1fr)}}
 
