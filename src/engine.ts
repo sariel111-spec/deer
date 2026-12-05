@@ -123,6 +123,19 @@ function mail(p:Persona,now:number){
       patch.mailNext=nextPro(p,now,b.mailPro,b.mailLen);
     }
   }
+  // 补一次老账（第 71 轮之前留下的）：迟到的主动来信当时按排好的老日子记了，排到了后来那封的下面。
+  // 认得出来才改：这封的时刻还是它排好的那一刻、他有比它晚的信、而聊天里「给你写了一封信」那一行却排在那封晚的信的后面——说明它其实是后到的。
+  // 改成它真正到的时候：送它的那一刻顺手排了下一封，下一封上记着（made）；没有就用聊天里那一行的时刻
+  if(!add.length){
+    const his=letters.filter(l=>l.from==='ta'),tipAt=(id:string)=>list(p.id).find(m=>m.id==='ml'+id)?.at??0;
+    for(const l of his){
+      if(!l.pro||l.id!=='p'+l.at)continue;
+      const later=his.filter(x=>x.at>l.at).sort((x,y)=>y.at-x.at)[0];if(!later)continue;
+      const mine=tipAt(l.id),theirs=tipAt(later.id);if(!mine||!theirs||mine<=theirs)continue;
+      const made=b.mailNext?.made??0,at=made>later.at&&made<=now?made:mine>later.at?mine:later.at+1;
+      letters=letters.map(x=>x.id===l.id?{...x,at,u:now}:x);patch.letters=letters;
+    }
+  }
   if(!add.length&&!due.length&&!Object.keys(patch).length)return;
   setBox(p.id,{...patch,letters:[...letters,...add].sort((x,y)=>x.at-y.at)},!('mailDue' in patch));
   // 聊天里也留一行（点了进信箱）：从推送点进来落在聊天页，也看得到信到了。id 跟着信走，别的设备同步过来不会重复
