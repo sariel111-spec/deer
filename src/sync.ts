@@ -1,6 +1,6 @@
 import {useSyncExternalStore} from 'react';
 import {mergeNext} from './mailcalc';
-import {adopt,delKey,dropImageCache,dump,getKey,onChange,readKey,setKey,storageDown,type Reading,type Talk,type Turn,type Letter,type QSheet,type Box,type Deck,type Dump,type Grave,type Msg,type Pack,type Persona,type State} from './db';
+import {adopt,delKey,dropImageCache,dump,getKey,onChange,readKey,setKey,storageDown,type Reading,type Talk,type Turn,type Letter,type QSheet,type Box,type Deck,type Dump,type Grave,type Msg,type Pack,type Persona,type State,net} from './db';
 
 /* 同步：把数据放进你自己的一个私有 GitHub 仓库。
    不是整包覆盖——每台设备先把云端的拿下来和本机的合并，再把合并后的结果传上去；
@@ -289,6 +289,7 @@ export async function syncNow(manual=false):Promise<boolean>{
     const locks=(navigator as Navigator&{locks?:Locks}).locks;
     const res=locks?await locks.request('cx-sync',{ifAvailable:true},async l=>l?work():null):await work();
     if(!res){put({busy:false});plan(6000);return false;}
+    net.at=Date.now();
     put({busy:false,at:synced.at,cloudAt:synced.cloudAt,note:res.sent&&res.pulled?'两边的改动合到一起了':res.sent?'本机的改动传上去了':res.pulled?'把别的设备的改动拿下来了':manual?'已经是最新的':st.note});
     if(again||dirty){again=false;plan(4000);}
     return true;
@@ -344,6 +345,7 @@ export async function startSync(){
   // 连接信息这一下没读出来的话，等一会儿再读，不当成「没连过」
   try{remote=(await readKey<Remote>('remote'))??null;}catch{setTimeout(()=>{void startSync();},3000);return;}
   synced=(await getKey<Synced>('synced'))??{tree:{},at:0,cloudAt:0};
+  net.on=!!remote&&remote.auto!==false;
   if(remote)put({on:true,repo:remote.repo,auto:remote.auto!==false,at:synced.at,cloudAt:synced.cloudAt});
   // 本机一有改动，过十几秒传一次；回到页面、每隔几分钟，也看看云端有没有新的
   onChange(()=>{put({localAt:Date.now()});dirty=true;if(remote&&remote.auto!==false)plan(12000);});

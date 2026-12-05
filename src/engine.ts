@@ -1,4 +1,4 @@
-import {S,box,grave,list,mapMsgs,packsFor,poke,pushMsg,setBox,setMsg,setPersona,uid,who,whens,unread,type Letter,type Msg,type Persona,type QSheet,type When} from './db';
+import {S,box,grave,list,mapMsgs,net,packsFor,poke,pushMsg,setBox,setMsg,setPersona,uid,who,whens,unread,type Letter,type Msg,type Persona,type QSheet,type When} from './db';
 import {answer,span,title as quizTitle,type Draft} from './quizcalc';
 import {notify,remind,blip,badge,clearNotes} from './alive';
 import {pushWas,type Ahead} from './push';
@@ -103,9 +103,12 @@ export function proMailWhen(p:Persona,now=Date.now()):''|'none'|'一两天内'|'
 function mail(p:Persona,now:number){
   const b=box(p.id),gone=new Set(b.mailGone??[]),have=new Set(b.letters.map(l=>l.id));
   const add:Letter[]=[];let letters=b.letters,first=0,pro=false,patch:Partial<typeof b>={};
+  // 信按到的先后排：排好的时刻比「他已经到了的最后一封」还早的，说明它是迟到的那封（别的设备排的、刚同步过来才知道），
+  // 就记成现在到的——不把它塞到后来那封的下面、还标一个过去的日子
+  const lastHis=Math.max(0,...b.letters.filter(l=>l.from==='ta').map(l=>l.at)),when=(t:number)=>t<lastHis?now:t;
   const due=letters.filter(l=>l.from==='me'&&l.due&&l.plan&&!l.got&&now>=l.due);
   if(due.length){
-    for(const l of due){const id='r'+l.id;if(!have.has(id)&&!gone.has(id)){add.push({id,from:'ta',text:l.plan!,at:l.due!,re:l.id,...(l.planImg?{img:l.planImg}:{})});first=first?Math.min(first,l.due!):l.due!;}}
+    for(const l of due){const id='r'+l.id;if(!have.has(id)&&!gone.has(id)){add.push({id,from:'ta',text:l.plan!,at:when(l.due!),re:l.id,...(l.planImg?{img:l.planImg}:{})});first=first?Math.min(first,l.due!):l.due!;}}
     const ids=new Set(due.map(l=>l.id));letters=letters.map(l=>ids.has(l.id)?{...l,got:true}:l);
   }
   // 更新之前寄出、还没等到回信的那一封
@@ -113,7 +116,10 @@ function mail(p:Persona,now:number){
   if(pickOf(mailPros,b.mailPro,0).r[0]){
     if(!b.mailNext){const n=nextPro(p,now,b.mailPro,b.mailLen);if(n)patch.mailNext=n;}   // 没有字卡时排不出来，就先不排
     else if(now>=b.mailNext.at){
-      const id='p'+b.mailNext.at;if(!have.has(id)&&!gone.has(id)){add.push({id,from:'ta',text:b.mailNext.text,at:b.mailNext.at,pro:true,...(b.mailNext.img?{img:b.mailNext.img}:{})});pro=!first;first=first||b.mailNext.at;}
+      // 这一封早就过了点（这台设备好几天没开，或者是别的设备排的、刚同步过来）：先等这次打开后的第一次同步，
+      // 把别的设备上已经到的信拿下来再说——不然会把它按老日子塞到后来那封的下面。最多等半分钟
+      if(now-b.mailNext.at>600000&&net.on!==false&&net.at<backAt&&now-backAt<30000)return;
+      const id='p'+b.mailNext.at;if(!have.has(id)&&!gone.has(id)){add.push({id,from:'ta',text:b.mailNext.text,at:when(b.mailNext.at),pro:true,...(b.mailNext.img?{img:b.mailNext.img}:{})});pro=!first;first=first||b.mailNext.at;}
       patch.mailNext=nextPro(p,now,b.mailPro,b.mailLen);
     }
   }

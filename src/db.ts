@@ -441,6 +441,8 @@ export async function adopt(d:Dump):Promise<boolean>{
   await Promise.all(jobs);
   return jobs.length>0;
 }
+/** 同步的近况：on 还没读出来时是 undefined；at 是这次打开以后最近一次同步完的时刻 */
+export const net:{on?:boolean;at:number}={at:0};
 export const dropImageCache=(id:string)=>{forget(id);thumbs.delete(id);void delKey('t:'+id);};
 
 export function pushMsg(m:Omit<Msg,'id'>&{id?:string}):Msg{
