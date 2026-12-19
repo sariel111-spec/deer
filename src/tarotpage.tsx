@@ -1,7 +1,7 @@
 import {useEffect,useMemo,useRef,useState} from 'react';
 import {Anchor,BellRing,BookOpen,ChevronLeft,ChevronsUp,Crown,Droplets,Feather,Flower2,Globe,Heart,Infinity as InfinityIcon,KeyRound,Lamp,Leaf,Link as LinkIcon,Moon,MoonStar,Orbit,Scale,Shuffle,
   Star,Sun,Sword,Trash2,Wand,WandSparkles,Wine,Zap,type LucideIcon} from 'lucide-react';
-import {S,addPack,box,pushMsg,putImage,setBox,setPack,uid,useVer,type Persona,type Reading} from './db';
+import {S,addPack,box,pushMsg,putImage,setBox,setPack,uid,useVer,type Persona,type Reading,meOf} from './db';
 import {lines,sent} from './engine';
 import {Avatar,Pic,dayLabel} from './App';
 import {Sheet,Switch,say} from './pages';
@@ -170,7 +170,7 @@ function askOf(p:Persona,r:Reading,recent:Reading[]):AiMsg[]{
     `梦角：${p.name}${p.bio?'。'+p.bio:''}`,
     b.tarotAbout?`他的资料和说话习惯：${b.tarotAbout}`:'',
     voice.length?`他平时说话的样子（学语气用，不要照抄）：${voice.join(' / ')}`:'',
-    `她的名字：${S().prefs.myName}`,
+    `她的名字：${meOf(p).myName}`,
     '【这一次】',
     `牌阵：${sp.name}（${sp.pos.join('、')}）`,
     `她的问题：${r.q||(r.kind==='day'?'今天的一张牌：他今天想让她知道什么':r.kind==='match'?'开场对信息：请他用三张牌说说自己，看看连上的是不是他':(r.kind==='link'||r.kind==='call')?'看看这次连得怎么样：信号、她的状态、他的状态、他那边方不方便、他先说的话':r.kind==='topic'?'没有问具体的事，请他自己挑话题：第一张是话题牌，后面三张是他想说的话':'没有写问题，就是想听他说说话')}`,

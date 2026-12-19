@@ -1,7 +1,7 @@
 // 纪念日：顶上一块「在一起」，下面的日子分「快到了 / 走过的」。点开一个日子看大数字，能存成一张图
 import {useEffect,useRef,useState} from 'react';
 import {ChevronLeft,ImagePlus,Plus} from 'lucide-react';
-import {S,box,putImage,setBox,setPersona,uid,useVer,type Day,type Persona} from './db';
+import {S,box,putImage,setBox,setPersona,uid,useVer,type Day,type Persona,meOf} from './db';
 import {Avatar,Pic,backTo} from './App';
 import {Sheet,Switch,say} from './pages';
 import {auto,enter,useTwice} from './ui';
@@ -23,7 +23,7 @@ const NAMES=['他的生日','我的生日','第一次见面','第一次说话','
 
 export function DaysPage({p}:{p:Persona}){
   useVer();
-  const b=box(p.id),me=S().prefs,today=ymd();
+  const b=box(p.id),me=meOf(p),today=ymd();
   const [open,setOpen]=useState<string>(''),[ed,setEd]=useState<Day|null>(null),[edSince,setEdSince]=useState(false);
   const since:Row|null=p.since?{id:SINCE,name:'在一起',date:p.since,yearly:false,fixed:true}:null;
   const {soon,past}=arrange(b.days,today);
@@ -60,7 +60,7 @@ export function DaysPage({p}:{p:Persona}){
 
 /* 点开一个日子 */
 function Detail({p,d,close,edit}:{p:Persona;d:Row;close:()=>void;edit:()=>void}){
-  const me=S().prefs,today=ymd(),c=count(d,today);
+  const me=meOf(p),today=ymd(),c=count(d,today);
   const [pic,setPic]=useState<{url:string;file:File}|null>(null),[busy,setBusy]=useState(false);
   useEffect(()=>()=>{if(pic)URL.revokeObjectURL(pic.url);},[pic]);
   const ms=d.fixed?miles(d.date,today,3):!d.yearly&&c.kind==='past'?miles(d.date,today,1):[];

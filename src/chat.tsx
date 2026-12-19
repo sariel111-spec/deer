@@ -1,6 +1,6 @@
 import {useEffect,useLayoutEffect,useRef,useState} from 'react';
 import {Bookmark,Camera,ChevronDown,ChevronLeft,Copy,Dices,EyeOff,Hand,Heart,Image as ImageIcon,Info,Mail,ListChecks,MapPin,PenLine,Plus,RefreshCw,Reply,Search,Smile,Trash2,Undo2,Video,X} from 'lucide-react';
-import {S,addPack,box,dropPack,editCard,list,packsFor,pushMsg,putImage,setCard,setMsg,setPack,setPrefs,useVer,type Deck,type Msg,type Pack,type Persona} from './db';
+import {S,addPack,box,dropPack,editCard,list,packsFor,pushMsg,putImage,setCard,setMsg,setPack,setPrefs,useVer,type Deck,type Msg,type Pack,type Persona,meOf} from './db';
 import {hisCheck,isTyping,onCall,pool,read,redraw,sent,setActive} from './engine';
 import {Tell} from './check';
 import {shown} from './quizcalc';
@@ -161,8 +161,8 @@ export function Chat({p}:{p:Persona}){
 
     {q!==null?<div className="thread results">
       {q.trim()?found.length?<ul>{found.map(m=><li key={m.id}><button onClick={()=>jump(m.id)}>
-        <Avatar id={m.from==='me'?st.prefs.myAvatar:p.avatar} name={m.from==='me'?st.prefs.myName:p.name} size={36}/>
-        <span className="who"><b>{m.from==='me'?st.prefs.myName:p.name}<small>{dayLabel(m.at)}</small></b><span>{mark(m.text,q.trim())}</span></span></button></li>)}</ul>
+        <Avatar id={m.from==='me'?meOf(p).myAvatar:p.avatar} name={m.from==='me'?meOf(p).myName:p.name} size={36}/>
+        <span className="who"><b>{m.from==='me'?meOf(p).myName:p.name}<small>{dayLabel(m.at)}</small></b><span>{mark(m.text,q.trim())}</span></span></button></li>)}</ul>
         :<p className="empty">没有搜到「{q.trim()}」。</p>:<p className="empty">输入一个词，找你们说过的话。</p>}
     </div>
     :<div className="mid"><div className="thread" ref={sc} onScroll={onScroll} onClick={()=>{if(panel)setPanel('');}}><div ref={inner}>

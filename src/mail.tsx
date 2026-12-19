@@ -2,7 +2,7 @@
 // 信封列表 → 拆开 → 信纸；写信有草稿、可以写了不寄；回信看得到原信；可以请 AI 读一读。
 import {useEffect,useMemo,useRef,useState} from 'react';
 import {Bookmark,Check,ChevronLeft,Ellipsis,ImagePlus,Plus,SlidersHorizontal,SquarePen,X} from 'lucide-react';
-import {S,box,putImage,setBox,uid,type Album,type Letter,type Persona} from './db';
+import {S,box,putImage,setBox,uid,type Album,type Letter,type Persona,meOf} from './db';
 import {mailLens,mailPaces,mailPros,planProMail,proMailWhen,sendLetter} from './engine';
 import {MAIL_PROMPT,dsAuto,type Msg as AiMsg} from './ai';
 import {AiBlock} from './aiui';
@@ -34,7 +34,7 @@ const near=(t:number)=>{const d=new Date(t),n=new Date(),day=(x:Date)=>new Date(
 const first=(l:Letter)=>l.text.split('\n').map(x=>x.trim()).filter(Boolean)[0]??'';
 const waiting=(l:Letter)=>l.from==='me'&&!!l.due&&!!l.plan&&!l.got;
 /** 他在信里怎么称呼你、他的落款：没设就用名字 */
-const callOf=(p:Persona)=>box(p.id).mailCall?.trim()||S().prefs.myName;
+const callOf=(p:Persona)=>box(p.id).mailCall?.trim()||meOf(p).myName;
 const signOf=(p:Persona)=>box(p.id).mailSign?.trim()||p.name;
 const draftKey=(pid:string)=>'cx-mail-draft:'+pid;
 const loadDraft=(pid:string):{t:string;re?:string;img?:string}=>{try{const d=JSON.parse(localStorage.getItem(draftKey(pid))||'null');if(d&&typeof d.t==='string')return d;}catch{/* */}return {t:''};};
@@ -168,7 +168,7 @@ function Pace({p,close}:{p:Persona;close:()=>void}){
 
 /* 写信 */
 function Write({p,re,edit,close}:{p:Persona;re?:Letter;edit?:Letter;close:()=>void}){
-  const me=S().prefs,d=useMemo(()=>loadDraft(p.id),[p.id]);
+  const me=meOf(p),d=useMemo(()=>loadDraft(p.id),[p.id]);
   // edit：接着改一封写了没寄的信（不走草稿）。点「回信」进来、而留着的草稿是给别的信写的：从空白开始（原来的草稿等真的动笔了才会被换掉）
   const ref=edit?box(p.id).letters.find(l=>l.id===edit.re):re??(d.re?box(p.id).letters.find(l=>l.id===d.re):undefined);
   const [t,setT]=useState(edit?edit.text:re&&d.re!==re.id?'':d.t),ta=useRef<HTMLTextAreaElement>(null),typed=useRef(false);
@@ -207,7 +207,7 @@ function Write({p,re,edit,close}:{p:Persona;re?:Letter;edit?:Letter;close:()=>vo
 
 /* 读信 */
 function Read({p,l,all,patch,drop,go,back}:{p:Persona;l:Letter;all:Letter[];patch:(id:string,x:Partial<Letter>)=>void;drop:(id:string)=>void;go:(v:View,swap?:boolean)=>void;back:()=>void}){
-  const me=S().prefs,his=l.from==='ta';
+  const me=meOf(p),his=l.from==='ta';
   const [sealed,setSealed]=useState(his&&!l.read),[fresh,setFresh]=useState(false),[sure,setSure]=useState(false),[pic,setPic]=useState<{url:string;file:File}|null>(null),[drawing,setDrawing]=useState(false),[more,setMore]=useState(false),[whole,setWhole]=useState(false);
   const [zoom,setZoom]=useState(false);
   useEffect(()=>()=>{if(pic)URL.revokeObjectURL(pic.url);},[pic]);

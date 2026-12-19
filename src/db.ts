@@ -16,7 +16,8 @@ export type Fn='chat'|'check'|'cycle';
 export const fns:{id:Fn;name:string}[]=[{id:'chat',name:'聊天'},{id:'check',name:'报备'},{id:'cycle',name:'经期'}];
 export type Deck={id:string;name:string;when:When;use:Use;cards:Card[];created:number;updated:number;only?:string[];fn?:Fn};   // only：这个分组只属于这几个名字的人，新加的人不会自动用上
 export type Persona={
-  id:string;name:string;bio:string;avatar?:string;accent:string;wall?:string;photo?:string;homeBg?:string;callPic?:string;since:string;decks:string[];
+  id:string;name:string;bio:string;avatar?:string;accent:string;myName?:string;myAvatar?:string;   // 和这一位在一起时，我的名字和头像；没填就用设置里默认的那一套
+  wall?:string;photo?:string;homeBg?:string;callPic?:string;since:string;decks:string[];
   min:number;max:number;burst:number;ghost:number;join:boolean;joinMax:number;   // 回复：最快/最慢（秒）、一次最多几条、已读不回的概率、是否拼接
   pro:boolean;proMin:number;proMax:number;quietFrom:number;quietTo:number;stick?:boolean;calls?:boolean;        // 主动：间隔（分钟）、他睡觉的钟点；stick：他也会发表情包；calls：他也会打视频过来
   nextAt:number;replyAt:number;readAt:number;created:number;updated:number;
@@ -307,6 +308,8 @@ export function addPersona(name:string):Persona{
   state={...state,personas:[...state.personas,p],prefs:{...state.prefs,last:p.id}};msgs.set(p.id,[]);save();return p;
 }
 /** quiet：自动发生的事（读到哪儿、他下一次什么时候开口、等着回的那一句）不算「你改过这个人」，不动 updated，也不记 fu */
+/** 和这一位在一起时的「我」：他那里单独填了就用他那里的，没填用默认的 */
+export const meOf=(p?:Pick<Persona,'myName'|'myAvatar'>|null)=>({myName:p?.myName?.trim()||state.prefs.myName,myAvatar:p?.myAvatar||state.prefs.myAvatar});
 export const setPersona=(id:string,patch:Partial<Persona>,quiet=false)=>{
   const now=Date.now(),mark=Object.fromEntries(Object.keys(patch).map(k=>[k,now]));
   state={...state,personas:state.personas.map(p=>p.id===id?(quiet?{...p,...patch}:{...p,...patch,updated:now,fu:{...p.fu,...mark}}):p)};save();

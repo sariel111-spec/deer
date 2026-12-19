@@ -3,7 +3,7 @@
 // 他的：你指定他哪几组字卡算报备，他主动发来的话出自这几组，就也是一张报备小卡，记在这里。
 import {Fragment,useEffect,useMemo,useState} from 'react';
 import {ChevronLeft,ChevronRight,Plus,SlidersHorizontal,X} from 'lucide-react';
-import {S,box,deckFn,list,pushMsg,setBox,setPrefs,uid,useVer,type Msg,type Persona,type Plan} from './db';
+import {S,box,deckFn,list,pushMsg,setBox,setPrefs,uid,useVer,type Msg,type Persona,type Plan,meOf} from './db';
 import {hisCheck,sent} from './engine';
 import {Avatar,backTo} from './App';
 import {Sheet,say} from './pages';
@@ -96,7 +96,7 @@ export function CheckPage({p}:{p:Persona}){
   const body=(r:Row)=><><p>{r.text}</p>{r.back&&<small>{p.name}：{r.back}</small>}{r.who==='plan'&&<small>日程 · 到 {r.sub!.slice(6)}</small>}</>;
   const line=(r:Row)=><li key={r.key} className={r.who}>
     <time>{r.who==='plan'?r.sub!.slice(0,5):hm(r.at)}</time>
-    <i className="ck-node" aria-hidden="true">{r.who==='ta'?<Avatar id={p.avatar} name={p.name} size={24}/>:r.who==='me'?<Avatar id={st.prefs.myAvatar} name={st.prefs.myName||'我'} size={24}/>:null}</i>
+    <i className="ck-node" aria-hidden="true">{r.who==='ta'?<Avatar id={p.avatar} name={p.name} size={24}/>:r.who==='me'?<Avatar id={meOf(p).myAvatar} name={meOf(p).myName||'我'} size={24}/>:null}</i>
     {r.msg?<a className="ck-body" href={'#/c/'+p.id} onClick={()=>{try{sessionStorage.setItem('cx-jump',r.msg!);}catch{/* 存不了就只是进聊天 */}}} aria-label={`${r.who==='ta'?p.name:'我'}：${r.text}，在聊天里看这一句`}>{body(r)}</a>:<div className="ck-body">{body(r)}</div>}
   </li>;
   return <main className="page sub ck" style={{'--accent':p.accent} as React.CSSProperties}>

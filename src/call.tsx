@@ -2,7 +2,7 @@
 // 通话本身只是一个开始时刻（存在数据里），所以划掉小鹿、挂到后台、换一台设备，回来都还在通话中；只有你点挂断才结束。
 import {useEffect,useLayoutEffect,useRef,useState,useSyncExternalStore} from 'react';
 import {ChevronDown,ImagePlus,Phone,SwitchCamera,Video,VideoOff} from 'lucide-react';
-import {S,box,putImage,setPersona,useVer,who,type Persona} from './db';
+import {S,box,putImage,setPersona,useVer,who,type Persona,meOf} from './db';
 import {callDecline,callEnd,callStart,clock,lines,onCall,ringing} from './engine';
 import {blip,onPip,pipBlocked,pipCall,pipCan,pipEnter,pipLeave,pipOn} from './alive';
 import {Avatar,Pic} from './App';
@@ -161,7 +161,7 @@ function CallScreen({p,since}:{p:Persona;since:number}){
     </header>
     {!p.callPic&&<div className="cface"><Avatar id={p.avatar} name={p.name} size={132}/></div>}
     {live&&<div className="cself" style={pos?{left:pos.x,top:pos.y,right:'auto'}:undefined} onPointerDown={down} onPointerMove={move} onPointerUp={up} onPointerCancel={up}>
-      {cam?<video ref={video} className={side==='user'?'mirror':''} playsInline muted autoPlay/>:<Avatar id={st.prefs.myAvatar} name={st.prefs.myName} size={56}/>}
+      {cam?<video ref={video} className={side==='user'?'mirror':''} playsInline muted autoPlay/>:<Avatar id={meOf(p).myAvatar} name={meOf(p).myName} size={56}/>}
     </div>}
     {sub&&<p className="csub" aria-live="polite">{sub}</p>}
     <div className="call-keys">

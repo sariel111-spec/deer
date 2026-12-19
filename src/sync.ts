@@ -67,7 +67,7 @@ function imageIds(d:Dump){
   const ids=new Set<string>();const add=(x?:string)=>{if(x&&!presets.has(x)&&!/^https?:/.test(x))ids.add(x);};
   add(d.state.prefs.myAvatar);for(const x of Object.values(d.state.prefs.hlPic??{}))add(x);for(const k of d.state.packs??[])for(const x of k.ids)add(x);
   for(const p of d.state.personas){
-    add(p.avatar);add(p.wall);add(p.photo);add(p.homeBg);add(p.callPic);
+    add(p.avatar);add(p.wall);add(p.photo);add(p.homeBg);add(p.callPic);add(p.myAvatar);
     for(const m of d.msgs[p.id]??[])if(m.kind==='img')add(m.text);
     for(const x of d.boxes[p.id]?.posts??[])add(x.img);
     const bx=d.boxes[p.id];for(const l of bx?.letters??[]){add(l.img);add(l.planImg);}

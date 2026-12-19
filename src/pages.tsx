@@ -1,7 +1,7 @@
 import {useEffect,useLayoutEffect,useMemo,useRef,useState,useSyncExternalStore} from 'react';
 import {Bookmark,Check,ChevronDown,ChevronLeft,ChevronRight,EyeOff,Grid3x3,GripHorizontal,Heart,Mail,Menu,Pin,Plus,Search,Trash2,X} from 'lucide-react';
 import {S,storage,addCards,cardKey,editCard,addDeck,addPersona,box,clearMsgs,deckFn,dropCards,dropDeck,dropPersona,dupCards,exportAll,fns,importAll,list,putImage,readCards,setCard,setDeck,setPersona,setPrefs,shareDeck,unread,uses,useVer,whens,wipe,
-  type Deck,type Fn,type Persona,type Use,type When} from './db';
+  type Deck,type Fn,type Persona,type Use,type When,meOf} from './db';
 import {onPush,pushLink,pushLive,pushOff,pushOn,pushPrep,pushSet,pushTest,pushUnlink} from './push';
 import {apply,askNotify,audioLive,audioOn,lastAway,notify,onPip,pipEnter,pipLeave,pipSlot,setMode,status,wakeLive} from './alive';
 import {lines,nudge} from './engine';
@@ -209,7 +209,7 @@ export function Home({p}:{p:Persona}){
   // 收藏：收藏的话、收藏的信、喜欢的一句，照时间排
   type Fav={key:string;at:number;kind:'msg'|'mail'|'line';text:string;img?:string;who:string;to?:string;jump?:string};
   const favs:Fav[]=[
-    ...ms.filter(m=>m.fav).map(m=>({key:m.id,at:m.at,kind:'msg' as const,text:m.kind==='img'?'':m.text,img:m.kind==='img'?m.text:undefined,who:m.from==='me'?st.prefs.myName:p.name,to:'#/c/'+p.id,jump:m.id})),
+    ...ms.filter(m=>m.fav).map(m=>({key:m.id,at:m.at,kind:'msg' as const,text:m.kind==='img'?'':m.text,img:m.kind==='img'?m.text:undefined,who:m.from==='me'?meOf(p).myName:p.name,to:'#/c/'+p.id,jump:m.id})),
     ...b.letters.filter(l=>l.star).map(l=>({key:l.id,at:l.at,kind:'mail' as const,text:l.text.split('\n').find(x=>x.trim())??'',who:l.from==='me'?`寄给 ${p.name} 的信`:`${p.name} 的信`,to:`#/f/mail/${p.id}/r/${l.id}`})),
     ...b.lines.filter(x=>x.like).map(x=>({key:'l'+x.date,at:new Date(x.date+'T12:00:00').getTime(),kind:'line' as const,text:x.text,who:'一句'})),
   ].sort((x,y)=>y.at-x.at);
@@ -234,12 +234,12 @@ export function Home({p}:{p:Persona}){
         <div className="face-a">
           {/* 点头像：有照片就看大图（换头像在「编辑主页」里）；还没有照片就去放一张 */}
           <button onClick={()=>p.avatar?setFace(true):setEdit(true)} aria-label={p.avatar?`看 ${p.name} 的头像`:'给他放一张头像'}><Avatar id={p.avatar} name={p.name} size={86}/></button>
-          <button className="mebadge" onClick={()=>mine.current?.click()} aria-label="换我的头像"><Avatar id={st.prefs.myAvatar} name={st.prefs.myName} size={32}/></button>
-          <input ref={mine} type="file" accept="image/*" hidden onChange={async e=>{const f=e.target.files?.[0];if(f)setPrefs({myAvatar:await putImage(f,512)});}}/>
+          <button className="mebadge" onClick={()=>mine.current?.click()} aria-label="换我的头像"><Avatar id={meOf(p).myAvatar} name={meOf(p).myName} size={32}/></button>
+          <input ref={mine} type="file" accept="image/*" hidden onChange={async e=>{const f=e.target.files?.[0];if(f)setPersona(p.id,{myAvatar:await putImage(f,512)});}}/>
         </div>
       </div>
       <div className="pinfo">
-        <b>{st.prefs.myName} &amp; {p.name}</b>
+        <b>{meOf(p).myName} &amp; {p.name}</b>
         {/* 三个数都能点：天 → 纪念日，消息 → 聊天，信 → 信箱（ins 上点数字也是进到那一栏） */}
         <dl className="stats">
           <a href={`#/f/days/${p.id}`} aria-label={`在一起 ${days||0} 天，去看纪念日`}><dd>{days||'—'}</dd><dt>天</dt></a>
@@ -515,7 +515,7 @@ export function Settings({sec=''}:{sec?:string}){
   const mine=useRef<HTMLInputElement>(null),sy=useSync(),ins=useInstall();
   // 设置分成几页：首页是一张短列表，点一行进那一页（地址里带着，返回键能回来）
   const themeName={auto:'跟随系统',light:'浅色',dark:'深色'}[pf.theme],bubbleName={ins:'ins',mono:'黑白',accent:'点缀色',line:'细边'}[pf.bubble];
-  const secs:[string,string,string][]=[['me','我',pf.myName],['look','外观',`${themeName} · ${bubbleName}`],
+  const secs:[string,string,string][]=[['me','我',meOf(st.personas.find(x=>x.id===pf.last)??st.personas[0]).myName],['look','外观',`${themeName} · ${bubbleName}`],
     ['bg','通知与后台',s.shell?(s.notify==='granted'&&pf.notify?'通知开着':'没开'):pl?'云端推送开着':pf.audio?'后台保活开着':s.notify==='granted'&&pf.notify?'通知开着':'没开'],
     ['sync','同步',sy.on?(sy.busy?'正在同步…':sy.err?'出了点问题':'开着'):'没连'],['backup','备份','']];
   const title=secs.find(x=>x[0]===sec)?.[1];
@@ -529,13 +529,7 @@ export function Settings({sec=''}:{sec?:string}){
   </main>;
   return <main className="page sub">
     <header className="bar"><a className="ico" href="#/set" onClick={backTo('#/set')} aria-label="回到设置"><ChevronLeft size={28} strokeWidth={1.8}/></a><h1>{title}</h1></header>
-    {sec==='me'&&<>
-    <div className="me-row">
-      <button className="pick" onClick={()=>mine.current?.click()} aria-label="换我的头像"><Avatar id={pf.myAvatar} name={pf.myName} size={76}/><span>换头像</span></button>
-      <input ref={mine} type="file" accept="image/*" hidden onChange={async e=>{const f=e.target.files?.[0];e.target.value='';if(f)try{setPrefs({myAvatar:await putImage(f,512)});}catch{say('这张图片读不了，换一张试试');}}}/>
-    </div>
-    <label className="field"><span>我的名字</span><input value={pf.myName} onChange={e=>setPrefs({myName:e.target.value})}/></label>
-    </>}
+    {sec==='me'&&<MeSet/>}
     {sec==='look'&&<>
     <div className="line"><span>明暗</span><div className="seg sm">{([['auto','跟随系统'],['light','浅色'],['dark','深色']] as const).map(([id,n])=><button key={id} aria-pressed={pf.theme===id} onClick={()=>setPrefs({theme:id})}>{n}</button>)}</div></div>
     <div className="line"><span>我的气泡</span><div className="seg sm">{([['ins','ins'],['mono','黑白'],['accent','点缀色'],['line','细边']] as const).map(([id,n])=><button key={id} aria-pressed={pf.bubble===id} onClick={()=>setPrefs({bubble:id})}>{n}</button>)}</div></div>
@@ -626,3 +620,17 @@ export function Settings({sec=''}:{sec?:string}){
   </main>;
 }
 
+
+/** 设置 →「我」：还是一个头像、一个名字，跟着现在选的这一位走——换了人，这里就是和他在一起时的我 */
+function MeSet(){
+  useVer();const st=S(),file=useRef<HTMLInputElement>(null);
+  const p=st.personas.find(x=>x.id===st.prefs.last)??st.personas[0],me=meOf(p);
+  const put=(v:{myName?:string;myAvatar?:string})=>p?setPersona(p.id,v):setPrefs(v);
+  return <>
+    <div className="me-row">
+      <button className="pick" onClick={()=>file.current?.click()} aria-label="换我的头像"><Avatar id={me.myAvatar} name={me.myName} size={76}/><span>换头像</span></button>
+      <input ref={file} type="file" accept="image/*" hidden onChange={async e=>{const f=e.target.files?.[0];e.target.value='';if(f)try{put({myAvatar:await putImage(f,512)});}catch{say('这张图片读不了，换一张试试');}}}/>
+    </div>
+    <label className="field"><span>我的名字</span><input value={p?.myName??st.prefs.myName} onChange={e=>put({myName:e.target.value})}/></label>
+  </>;
+}

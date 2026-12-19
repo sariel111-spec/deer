@@ -2,7 +2,7 @@
 // 等他的时候可以先点一下你猜他会选的，交卷了看对上几题
 import {useEffect,useRef,useState} from 'react';
 import {X} from 'lucide-react';
-import {S,box,setBox,type Persona,type QSheet} from './db';
+import {S,box,setBox,type Persona,type QSheet,meOf} from './db';
 import {lines,sendSheet} from './engine';
 import {Sheet,say} from './pages';
 import {enter,useTwice} from './ui';
@@ -100,7 +100,7 @@ function Paper0({p,s}:{p:Persona;s?:QSheet}){
   useEffect(()=>()=>{if(pic)URL.revokeObjectURL(pic.url);},[pic]);
   const back='#/f/quiz/'+p.id;
   if(!s)return <><p className="empty">这份问卷不在了。</p><p className="center"><a className="linkish" href={back}>回到问卷</a></p></>;
-  const t=tally(s),me=S().prefs.myName,canGuess=!done&&s.qs.some(q=>q.k==='one');
+  const t=tally(s),me=meOf(p).myName,canGuess=!done&&s.qs.some(q=>q.k==='one');
   const guess=(qi:number,oi:number)=>{
     const cur=box(p.id).sheets?.find(x=>x.id===s.id);if(!cur||handed(cur))return;
     const qs=cur.qs.map((q,i)=>{if(i!==qi)return q;const {mine,...rest}=q;return mine===oi?rest:{...rest,mine:oi};});
