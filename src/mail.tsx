@@ -12,6 +12,7 @@ import {Over} from './over';
 import {BackClose,afterSheets,useTwice} from './ui';
 import {isShell,shellSave} from './native';
 import {letterImage} from './mailimg';
+import {aboutPlace,letterDate,stampDate} from './tz';
 
 // 信箱里的三个页面都写在地址里（…/mail/<pid>、…/w、…/w/<回的那封>、…/e/<接着改的那封>、…/r/<信>），
 // 这样系统的返回、手机上的侧滑返回，回到的是信箱列表，而不是一下退出信箱
@@ -41,7 +42,7 @@ const loadDraft=(pid:string):{t:string;re?:string;img?:string}=>{try{const d=JSO
 const saveDraft=(pid:string,t:string,re?:string,img?:string)=>{try{if(t.trim()||img)localStorage.setItem(draftKey(pid),JSON.stringify({t,re,img}));else localStorage.removeItem(draftKey(pid));}catch{/* 存不了就算了 */}};
 
 /** 邮戳：一个细圈，里面是状态和日期 */
-const Post=({top,t}:{top:string;t:number})=><span className="ml-post" aria-hidden="true"><i>{top}</i><b>{md(t)}</b></span>;
+const Post=({top,t,p}:{top:string;t:number;p?:Persona})=><span className="ml-post" aria-hidden="true"><i>{top}</i><b>{(p&&stampDate(p,t))||md(t)}</b></span>;
 
 export function MailBox({p}:{p:Persona}){
   const b=box(p.id),all=b.letters;
@@ -223,11 +224,12 @@ function Read({p,l,all,patch,drop,go,back}:{p:Persona;l:Letter;all:Letter[];patc
   const touchStart=(e:React.TouchEvent)=>{const t=e.touches[0];sw.current=e.touches.length===1&&t.clientX>28?{x:t.clientX,y:t.clientY}:null;};
   const touchEnd=(e:React.TouchEvent)=>{const a=sw.current,t=e.changedTouches[0];sw.current=null;if(!a||sealed||document.querySelector('.veil')||window.getSelection()?.toString())return;
     const dx=t.clientX-a.x,dy=t.clientY-a.y;if(Math.abs(dx)>64&&Math.abs(dx)>Math.abs(dy)*2)turn(dx<0?newer:older);};
-  const dear=`致 ${his?callOf(p):p.name}：`,sign=his?signOf(p):me.myName;
+  const en=his&&!!p.loc,date=(en&&letterDate(p,l.at))||full(l.at),stampD=(en&&stampDate(p,l.at))||md(l.at);   // 他写来的信按他那边的写法；你写的信不变
+  const dear=en?`Dear ${callOf(p)},`:`致 ${his?callOf(p):p.name}：`,sign=his?(en&&!box(p.id).mailSign?.trim()?`Yours, ${p.name}`:signOf(p)):me.myName;
   const stamp=his?'已送达':l.kept?'没寄出':'已寄出';
   const draw=async()=>{
     if(drawing)return;setDrawing(true);
-    try{const blob=await letterImage({date:full(l.at),stamp,stampDate:md(l.at),dear,body:l.text,sign});
+    try{const blob=await letterImage({date,stamp,stampDate:stampD,dear,body:l.text,sign});
       setPic({url:URL.createObjectURL(blob),file:new File([blob],`${his?p.name+'的来信':'寄给'+p.name}-${md(l.at).replace('/','')}.png`,{type:'image/png'})});}
     catch{say('这次没画出来，再试一次');}
     setDrawing(false);
@@ -243,10 +245,10 @@ function Read({p,l,all,patch,drop,go,back}:{p:Persona;l:Letter;all:Letter[];patc
   };
   const orig=l.re?all.find(x=>x.id===l.re):undefined,reply=all.find(x=>x.re===l.id&&x.from!==l.from);
   const unseal=()=>{setSealed(false);setFresh(true);patch(l.id,{read:true});};
-  const copy=async()=>{try{await navigator.clipboard.writeText(`${full(l.at)}\n${dear}\n${l.text}\n${sign}`);say('复制好了');}catch{say('这个浏览器不让复制，长按文字自己选吧');}};
+  const copy=async()=>{try{await navigator.clipboard.writeText(`${date}\n${dear}\n${l.text}\n${sign}`);say('复制好了');}catch{say('这个浏览器不让复制，长按文字自己选吧');}};
   const build=():AiMsg[]=>{
     const b=box(p.id);
-    const u=['【他的人设】（先读这一段，最后替他说话时照着它来）',`梦角：${p.name}${p.bio?'。'+p.bio:''}`,b.tarotAbout?`他的资料和说话习惯：${b.tarotAbout}`:'',`她的名字：${me.myName}`,
+    const u=['【他的人设】（先读这一段，最后替他说话时照着它来）',`梦角：${p.name}${p.bio?'。'+p.bio:''}`,aboutPlace(p),b.tarotAbout?`他的资料和说话习惯：${b.tarotAbout}`:'',`她的名字：${me.myName}`,
       orig&&orig.from==='me'?'【她写的信】\n'+orig.text:l.pro?'【她写的信】没有。这封是他主动写来的，不是在回哪一封信。':'【她写的信】原信已经不在了，只看他的这封。',
       '【他的信】（一行是一张字卡）\n'+l.text].filter(Boolean).join('\n');
     return [{role:'system',content:MAIL_PROMPT},{role:'user',content:u}];
@@ -256,14 +258,14 @@ function Read({p,l,all,patch,drop,go,back}:{p:Persona;l:Letter;all:Letter[];patc
       {!sealed&&<><button className="ico" onClick={()=>patch(l.id,{star:!l.star})} aria-label={l.star?'取消收藏':'收藏这封信'} aria-pressed={!!l.star}><Bookmark size={22} strokeWidth={1.7} fill={l.star?'currentColor':'none'}/></button>
         <button className="ico" onClick={()=>{setSure(false);setMore(true);}} aria-label="更多"><Ellipsis size={23} strokeWidth={1.7}/></button></>}</header>
     {sealed?<div className="ml-sealed">
-      <button className="ml-big" onClick={unseal} aria-label="拆开这封信"><span className="ml-from">致 {callOf(p)}</span><i aria-hidden="true"/><Post top="已送达" t={l.at}/></button>
+      <button className="ml-big" onClick={unseal} aria-label="拆开这封信"><span className="ml-from">{p.loc?`To ${callOf(p)}`:`致 ${callOf(p)}`}</span><i aria-hidden="true"/><Post top="已送达" t={l.at} p={p}/></button>
       <p>{near(l.at)}送到的{l.pro?'，是他主动写来的':''}</p>
       <button className="btn" onClick={unseal}>拆开这封信</button>
     </div>:<>
       {orig&&<button className={`ml-orig${whole?' open':''}`} onClick={()=>setWhole(v=>!v)} aria-expanded={whole}><small>{his?'你的原信':orig.from==='ta'?`回的是 ${p.name} 的这封信`:'接着这封信写的'}</small><span>{orig.text}</span></button>}
       <article className={`ml-paper${fresh?' fresh':''}`}>
-        <Post top={stamp} t={l.at}/>
-        <time>{full(l.at)}</time>
+        <Post top={stamp} t={l.at} p={his?p:undefined}/>
+        <time>{date}</time>
         <p className="ml-dear">{dear}</p>
         {l.img&&<button className="ml-photo" onClick={()=>setZoom(true)} aria-label="夹在信里的照片，点开看大图"><Pic id={l.img} alt="夹在信里的照片"/></button>}
         <div className="ml-body">{l.text}</div>

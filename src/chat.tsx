@@ -9,6 +9,7 @@ import {PersonaSheet,Sheet,say} from './pages';
 import {enter,useBackClose,useDismiss,useTwice} from './ui';
 import {Avatar,Pic,dayLabel} from './App';
 import {Over} from './over';
+import {clock} from './tz';
 
 const hhmm=(t:number)=>new Date(t).toLocaleTimeString('zh-CN',{hour:'2-digit',minute:'2-digit',hour12:false});
 const brief=(t:number)=>{const s=(Date.now()-t)/1000;return s<60?'刚刚':s<3600?Math.floor(s/60)+' 分钟前':s<86400?Math.floor(s/3600)+' 小时前':Math.floor(s/86400)+' 天前';};
@@ -128,7 +129,7 @@ export function Chat({p}:{p:Persona}){
   const pat=()=>{pushMsg({pid:p.id,from:'me',kind:'tip',text:`你拍了拍 ${p.name}`,at:Date.now()});setMore(false);sent(p.id);};
   const lastTa=[...all].reverse().find(m=>m.from==='ta');
   const calling=onCall()?.id===p.id;
-  const status=calling?'视频通话中':typing?'正在输入…':lastTa&&Date.now()-lastTa.at<5*60000?'在线':lastTa?brief(lastTa.at)+'在线':p.bio||'在线';
+  const status=calling?'视频通话中':typing?'正在输入…':lastTa&&Date.now()-lastTa.at<5*60000?'在线':lastTa?brief(lastTa.at)+'在线':p.bio||'在线',his=clock(p);
   const last=all.filter(m=>m.kind!=='tip').at(-1);
   const empty=pool(p,'reply').length===0;
   const found=q?.trim()?all.filter(m=>m.kind==='text'&&m.text.includes(q.trim())).reverse().slice(0,200):[];
@@ -150,7 +151,7 @@ export function Chat({p}:{p:Persona}){
     {p.wall&&<Pic id={p.wall} className="wall"/>}
     {q===null?<header className="bar chat-bar">
       <a className="ico" href="#/inbox" aria-label="回到消息列表"><ChevronLeft size={28} strokeWidth={1.8}/></a>
-      <a className="peer" href={'#/us/'+p.id}><Avatar id={p.avatar} name={p.name} size={34}/><span><b>{p.name}</b><small className={calling?'live':undefined}>{status}</small></span></a>
+      <a className="peer" href={'#/us/'+p.id}><Avatar id={p.avatar} name={p.name} size={34}/><span><b>{p.name}</b><small className={calling?'live':undefined}>{status}{his&&!calling&&!typing?' · '+his:''}</small></span></a>
       <button className={`ico${calling?' live':''}`} onClick={()=>callOpen(p.id)} aria-label={calling?'回到视频通话':'视频通话'}><Video size={25} strokeWidth={1.7}/></button>
       <button className="ico" onClick={()=>setQ('')} aria-label="搜索聊天记录"><Search size={23} strokeWidth={1.7}/></button>
       <button className="ico" onClick={()=>setEdit(true)} aria-label="资料与节奏"><Info size={24} strokeWidth={1.7}/></button>

@@ -5,16 +5,17 @@ import {pushWas,type Ahead} from './push';
 import {isShell} from './native';
 import {tips as dayTips,ymd as dayYmd} from './daycalc';
 import {at0,cyDecks,cyPhase,cyTips,ymd} from './cyc';
+import {hourOf,nextHour} from './tz';
 
 const rand=(a:number,b:number)=>a+Math.random()*Math.max(0,b-a);
-const inWin=(w:When,t:number)=>{const x=whens.find(y=>y.id===w)!;const h=new Date(t).getHours();return x.from<x.to?h>=x.from&&h<x.to:h>=x.from||h<x.to;};
-const asleep=(p:Persona,t:number)=>{const h=new Date(t).getHours();return p.quietFrom===p.quietTo?false:p.quietFrom<p.quietTo?h>=p.quietFrom&&h<p.quietTo:h>=p.quietFrom||h<p.quietTo;};
+const inWin=(p:Persona,w:When,t:number)=>{const x=whens.find(y=>y.id===w)!;const h=hourOf(p,t);return x.from<x.to?h>=x.from&&h<x.to:h>=x.from||h<x.to;};
+const asleep=(p:Persona,t:number)=>{const h=hourOf(p,t);return p.quietFrom===p.quietTo?false:p.quietFrom<p.quietTo?h>=p.quietFrom&&h<p.quietTo:h>=p.quietFrom||h<p.quietTo;};
 
 // 他平时能用的分组：他启用的那些，去掉她指定给经期的（那些话只在那几天由他主动说，不随口说，也不进信和每日一句）
 export const plain=(p:Persona)=>{const cy=new Set(cyDecks(box(p.id).cycle));return S().decks.filter(d=>p.decks.includes(d.id)&&!cy.has(d.id));};
 // 这一刻他能用的字卡：他启用的分组里，时段对得上、没被屏蔽的
 export function pool(p:Persona,mode:'reply'|'pro',t=Date.now()){
-  return plain(p).filter(d=>(d.use==='both'||d.use===mode)&&inWin(d.when,t))
+  return plain(p).filter(d=>(d.use==='both'||d.use===mode)&&inWin(p,d.when,t))
     .flatMap(d=>d.cards.filter(c=>!c.off).map(c=>({id:d.id+'/'+c.id,t:c.t})));
 }
 const recent=new Map<string,string[]>();
@@ -419,7 +420,7 @@ export function cySay(p:Persona,day=ymd()){
 /** 他的报备能用的字卡：你在报备页指定的那几组里、这个时段能说的 */
 function ckPool(p:Persona,t:number){
   const ids=box(p.id).ckDecks??[];if(!ids.length)return [];
-  return S().decks.filter(d=>ids.includes(d.id)&&p.decks.includes(d.id)&&inWin(d.when,t)).flatMap(d=>d.cards.filter(c=>!c.off).map(c=>({id:d.id+'/'+c.id,t:c.t})));
+  return S().decks.filter(d=>ids.includes(d.id)&&p.decks.includes(d.id)&&inWin(p,d.when,t)).flatMap(d=>d.cards.filter(c=>!c.off).map(c=>({id:d.id+'/'+c.id,t:c.t})));
 }
 /** 这条是不是他的报备：他主动发来的、出自你指定的那几组字卡 */
 export function hisCheck(m:Msg,p:Persona){
@@ -432,7 +433,7 @@ export function hisCheck(m:Msg,p:Persona){
 export function nextTime(p:Persona,from:number){
   const r=seeded(p.id+'|n|'+Math.round(from)),between=(a:number,b:number)=>a+r()*Math.max(0,b-a);
   let t=from+between(p.proMin,Math.max(p.proMin,p.proMax))*60000;
-  for(let k=0;k<30&&asleep(p,t);k++){const d=new Date(t);d.setMinutes(0,0,0);d.setHours(d.getHours()+1);t=d.getTime()+between(2,40)*60000;}
+  for(let k=0;k<30&&asleep(p,t);k++)t=nextHour(p,t)+between(2,40)*60000;
   return Math.round(t);
 }
 function proactive(p:Persona,now:number){

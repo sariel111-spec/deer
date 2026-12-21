@@ -7,6 +7,7 @@ import {Sheet,Switch,say} from './pages';
 import {auto,enter,useTwice} from './ui';
 import {arrange,count,dots,full,lunarOk,lunarText,md,miles,span,week,ymd,type Count} from './daycalc';
 import {dayImage,saveImage,type DayCard} from './dayimg';
+import {dayText,monthDayText} from './tz';
 
 const SINCE='since';
 type Row=Day&{fixed?:boolean};
@@ -65,12 +66,13 @@ function Detail({p,d,close,edit}:{p:Persona;d:Row;close:()=>void;edit:()=>void})
   useEffect(()=>()=>{if(pic)URL.revokeObjectURL(pic.url);},[pic]);
   const ms=d.fixed?miles(d.date,today,3):!d.yearly&&c.kind==='past'?miles(d.date,today,1):[];
   const lines:string[]=[];
-  if(c.kind==='past'){lines.push(`${full(d.date)} 起`);lines.push(`走过 ${span(d.date,today)}`);}
-  else if(d.yearly){lines.push(`${c.kind==='today'?'今天':'下一次'}：${full(c.on)}${c.times?` · ${c.times} ${c.unit}`:''}`);if(d.lunar)lines.push(`每年${lunarText(d.date)}`);else lines.push(`每年 ${monthDay(d.date)}`);}
-  else lines.push(full(d.date));
+  const fullOf=(s:string)=>dayText(p,s,true)||full(s),dotsOf=(s:string)=>dayText(p,s)||dots(s);   // 他那边的写法（没设就是原来的）
+  if(c.kind==='past'){lines.push(`${fullOf(d.date)} 起`);lines.push(`走过 ${span(d.date,today)}`);}
+  else if(d.yearly){lines.push(`${c.kind==='today'?'今天':'下一次'}：${fullOf(c.on)}${c.times?` · ${c.times} ${c.unit}`:''}`);if(d.lunar)lines.push(`每年${lunarText(d.date)}`);else lines.push(`每年 ${monthDayText(p,d.date)||monthDay(d.date)}`);}
+  else lines.push(fullOf(d.date));
   const card=():DayCard=>({name:d.name,img:d.img,me:{id:me.myAvatar,name:me.myName},him:{id:p.avatar,name:p.name},foot:`${me.myName} & ${p.name}`,
     ...(c.kind==='today'&&!d.fixed?{}:c.kind==='soon'?{n:c.n,post:'天后'}:{n:c.kind==='today'?1:c.n,pre:'第',post:'天'}),
-    line:c.kind==='past'||(d.fixed&&c.kind==='today')?`从 ${dots(d.date)} 起`:`${dots(c.on)} ${week(c.on)}${c.times?` · ${c.times} ${c.unit}`:''}`});
+    line:c.kind==='past'||(d.fixed&&c.kind==='today')?`从 ${dotsOf(d.date)} 起`:`${dayText(p,c.on,true)||dots(c.on)+' '+week(c.on)}${c.times?` · ${c.times} ${c.unit}`:''}`});
   const draw=async()=>{
     if(busy)return;setBusy(true);
     try{const blob=await dayImage(card()),ext=blob.type==='image/jpeg'?'jpg':'png';

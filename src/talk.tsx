@@ -3,6 +3,7 @@
 import {useEffect,useMemo,useRef,useState} from 'react';
 import {Anchor,ArrowUp,Baby,Bird,BookOpen,Castle,Cloud,Clover,Cross,Dog,Fence,Fish,Flower,Flower2,Hand,Heart,House,Key,LayoutGrid,Mail,Moon,Mountain,Origami,Rat,Sailboat,Signpost,Star,Sun,TreeDeciduous,User,X,type LucideIcon} from 'lucide-react';
 import {S,addPack,box,putImage,setBox,setPack,uid,useVer,type More,type Persona,type TCard,type Talk,type Turn} from './db';
+import {aboutPlace} from './tz';
 import {Pic,dayLabel} from './App';
 import {Sheet,say} from './pages';
 import {auto,enter,useTwice} from './ui';
@@ -121,7 +122,7 @@ function proofOf(p:Persona,t:Talk):AiMsg[]{
       ...(x.more??[]).map(m=>`${m.why==='jump'?'跳牌（洗牌时自己跳出来的）':`补牌（${m.why==='ok'?'核对':m.why==='go'?'接着说':'关键词'}）`}：${one(m.deck,m)}`),
       x.read?`她读成：${x.read}`:'她还没读这一句'].join('\n');
   });
-  const u=['【他的人设】',`梦角：${p.name}${p.bio?'。'+p.bio:''}`,b.tarotAbout?`他的资料和说话习惯：${b.tarotAbout}`:'',voice.length?`他平时说话的样子（学语气用，不要照抄）：${voice.join(' / ')}`:'',`她的名字：${S().prefs.myName}`,'【这一场】',...rows].filter(Boolean).join('\n');
+  const u=['【他的人设】',`梦角：${p.name}${p.bio?'。'+p.bio:''}`,aboutPlace(p),b.tarotAbout?`他的资料和说话习惯：${b.tarotAbout}`:'',voice.length?`他平时说话的样子（学语气用，不要照抄）：${voice.join(' / ')}`:'',`她的名字：${S().prefs.myName}`,'【这一场】',...rows].filter(Boolean).join('\n');
   return [{role:'system',content:PROOF},{role:'user',content:u}];
 }
 function Proof({p,t,close}:{p:Persona;t:Talk;close:()=>void}){

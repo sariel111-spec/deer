@@ -16,7 +16,7 @@ export type Fn='chat'|'check'|'cycle';
 export const fns:{id:Fn;name:string}[]=[{id:'chat',name:'聊天'},{id:'check',name:'报备'},{id:'cycle',name:'经期'}];
 export type Deck={id:string;name:string;when:When;use:Use;cards:Card[];created:number;updated:number;only?:string[];fn?:Fn};   // only：这个分组只属于这几个名字的人，新加的人不会自动用上
 export type Persona={
-  id:string;name:string;bio:string;avatar?:string;accent:string;myName?:string;myAvatar?:string;   // 和这一位在一起时，我的名字和头像；没填就用设置里默认的那一套
+  id:string;name:string;bio:string;avatar?:string;accent:string;myName?:string;myAvatar?:string;city?:string;loc?:'gb'|'us';   // city：他在哪座城市（钟点按那边算）；loc：信和日期按哪种英文写法（见 tz.ts）。 和这一位在一起时，我的名字和头像；没填就用设置里默认的那一套
   wall?:string;photo?:string;homeBg?:string;callPic?:string;since:string;decks:string[];
   min:number;max:number;burst:number;ghost:number;join:boolean;joinMax:number;   // 回复：最快/最慢（秒）、一次最多几条、已读不回的概率、是否拼接
   pro:boolean;proMin:number;proMax:number;quietFrom:number;quietTo:number;stick?:boolean;calls?:boolean;        // 主动：间隔（分钟）、他睡觉的钟点；stick：他也会发表情包；calls：他也会打视频过来

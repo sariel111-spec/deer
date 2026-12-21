@@ -4,6 +4,7 @@ import {S,storage,addCards,cardKey,editCard,addDeck,addPersona,box,clearMsgs,dec
   type Deck,type Fn,type Persona,type Use,type When,meOf} from './db';
 import {onPush,pushLink,pushLive,pushOff,pushOn,pushPrep,pushSet,pushTest,pushUnlink} from './push';
 import {apply,askNotify,audioLive,audioOn,lastAway,notify,onPip,pipEnter,pipLeave,pipSlot,setMode,status,wakeLive} from './alive';
+import {places,styles} from './tz';
 import {lines,nudge} from './engine';
 import {connect,defaultRepo,disconnect,setAuto,syncNow,useSync} from './sync';
 import {Avatar,Pic,backTo,dayLabel,go,nav} from './App';
@@ -92,6 +93,10 @@ export function PersonaSheet({p,close}:{p:Persona;close:()=>void}){
     <label className="prow"><span>在一起</span><input type="date" value={p.since} onChange={e=>set({since:e.target.value})}/></label>
     {picRow('聊天背景',p.wall,wall,'wall')}
     {picRow('通话画面',p.callPic,face,'callPic')}
+    <div className="line"><span>他在</span><span className="num"><select value={p.city??''} onChange={e=>set({city:e.target.value||undefined,nextAt:0})} aria-label="他在哪座城市">
+      <option value="">和我一样</option>{places.map(g=><optgroup key={g.area} label={g.area}>{g.list.map(c=><option key={c.id} value={c.id}>{c.name}</option>)}</optgroup>)}</select></span></div>
+    <div className="line"><span>信和日期</span><span className="num"><select value={p.loc??''} onChange={e=>set({loc:(e.target.value||undefined) as Persona['loc']})} aria-label="信和日期的写法">
+      {styles.map(x=><option key={x.id} value={x.id}>{x.name}</option>)}</select></span></div>
 
     <h3>回复</h3>
     <Range label="隔多久回" a={p.min} b={p.max} set={(a,b)=>set({min:a,max:b})} min={1} max={3600} unit="秒"/>

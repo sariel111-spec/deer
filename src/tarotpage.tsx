@@ -2,6 +2,7 @@ import {useEffect,useMemo,useRef,useState} from 'react';
 import {Anchor,BellRing,BookOpen,ChevronLeft,ChevronsUp,Crown,Droplets,Feather,Flower2,Globe,Heart,Infinity as InfinityIcon,KeyRound,Lamp,Leaf,Link as LinkIcon,Moon,MoonStar,Orbit,Scale,Shuffle,
   Star,Sun,Sword,Trash2,Wand,WandSparkles,Wine,Zap,type LucideIcon} from 'lucide-react';
 import {S,addPack,box,pushMsg,putImage,setBox,setPack,uid,useVer,type Persona,type Reading,meOf} from './db';
+import {aboutPlace} from './tz';
 import {lines,sent} from './engine';
 import {Avatar,Pic,dayLabel} from './App';
 import {Sheet,Switch,say} from './pages';
@@ -167,7 +168,7 @@ function askOf(p:Persona,r:Reading,recent:Reading[]):AiMsg[]{
   const voice=lines(p,6);
   const u=[
     '【他的人设】（先读这一段，最后替他说话时照着它来）',
-    `梦角：${p.name}${p.bio?'。'+p.bio:''}`,
+    `梦角：${p.name}${p.bio?'。'+p.bio:''}`,aboutPlace(p),
     b.tarotAbout?`他的资料和说话习惯：${b.tarotAbout}`:'',
     voice.length?`他平时说话的样子（学语气用，不要照抄）：${voice.join(' / ')}`:'',
     `她的名字：${meOf(p).myName}`,
